@@ -4,13 +4,13 @@ const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/tre
 
 const REST = { label: "Descanso de 1 minuto", seconds: 60 };
 
-// Linha com vídeo de exemplo: v("texto", "busca no YouTube")
-const v = (text, q) => ({ text, q });
+// Linha com vídeo de exemplo: v("texto", "id do vídeo no YouTube")
+const v = (text, id) => ({ text, id });
 
 const WARMUP = { title: "Aquecimento", detail: [
   "5 minutos, alternando os dois",
-  v("Marcha no lugar", "marcha estacionária exercício iniciante"),
-  v("Polichinelo leve", "polichinelo como fazer iniciante"),
+  v("Marcha no lugar", "Co1F2qhsZe4"),
+  v("Polichinelo leve", "l-60Ky-FJf4"),
 ] };
 const INTERVALS = {
   title: "Corrida intervalada",
@@ -18,21 +18,21 @@ const INTERVALS = {
     "3 vezes, corre 1 minuto e caminha 3",
     "2 vezes, corre 1 minuto e caminha 2",
     "2 vezes, corre 1 minuto e caminha 1",
-    v("Corrida num ritmo que você aguenta por 1 minuto", "corrida intervalada com caminhada iniciante"),
+    v("Corrida num ritmo que você aguenta por 1 minuto", "PwQ8mX_OdEM"),
   ],
 };
 const ARMS = {
   title: "Braços",
   detail: [
     "3 rounds",
-    v("10 flexões com as mãos no sofá", "flexão inclinada no sofá iniciante"),
-    v("10 mergulhos de tríceps no sofá", "mergulho de tríceps no sofá iniciante"),
+    v("10 flexões com as mãos no sofá", "5mKAQdphXJs"),
+    v("10 mergulhos de tríceps no sofá", "gAvstToO_hg"),
   ],
   timer: REST,
 };
 const PERSONAL_DAY = [
   { title: "Treino com o personal", detail: ["Segue o que ele passar"] },
-  { title: "Caminhada leve", detail: ["20 a 30 minutos, se sobrar energia"] },
+  { title: "Caminhada leve", detail: [v("20 a 30 minutos, se sobrar energia", "DoPDU149KvU")] },
 ];
 
 const DAYS = [
@@ -40,12 +40,12 @@ const DAYS = [
     WARMUP,
     { title: "Pernas e panturrilha", detail: [
       "4 rounds",
-      v("20 agachamentos levantando do sofá", "agachamento sentar e levantar do sofá iniciante"),
-      v("20 plank up and down", "prancha sobe e desce plank up and down iniciante"),
-      v("20 subidas na ponta do pé", "elevação de panturrilha em pé iniciante"),
+      v("20 agachamentos levantando do sofá", "-XhTQV3P2G4"),
+      v("20 plank up and down", "6iWGwv0TccI"),
+      v("20 subidas na ponta do pé", "fymX9oQ8IRM"),
     ], timer: REST },
     { title: "Abdominal", detail: [
-      v("60 abdominais sit-up com travesseiro na lombar, no seu ritmo", "abdominal sit up como fazer iniciante"),
+      v("60 abdominais sit-up com travesseiro na lombar, no seu ritmo", "NKb7inQj3m0"),
     ] },
     INTERVALS,
     ARMS,
@@ -54,20 +54,20 @@ const DAYS = [
     WARMUP,
     { title: "Glúteo e abdômen", detail: [
       "4 rounds",
-      v("20 heel touch", "abdominal heel touch toque no calcanhar iniciante"),
-      v("10 elevações pélvicas", "elevação pélvica no chão iniciante"),
+      v("20 heel touch", "d7QL4P3cVAo"),
+      v("10 elevações pélvicas", "FsJDM2QjKeM"),
     ], timer: REST },
     { title: "Prancha", detail: [
-      v("2 minutos no total, pode dividir em partes", "prancha abdominal como fazer iniciante"),
+      v("2 minutos no total, pode dividir em partes", "O2iNl4-nftQ"),
     ] },
     { title: "Caminhada forte", detail: [
-      v("30 a 35 minutos, quase um trote", "caminhada rápida técnica iniciante"),
+      v("30 a 35 minutos, quase um trote", "DoPDU149KvU"),
       "Pequenas pausas de caminhada leve quando precisar",
     ] },
     { title: "Costas", detail: [
       "3 rounds",
-      v("12 superman", "exercício superman lombar iniciante"),
-      v("10 perdigueiros para cada lado", "exercício perdigueiro bird dog iniciante"),
+      v("12 superman", "jQbyjhC0HjY"),
+      v("10 perdigueiros para cada lado", "p6czwaejDY8"),
     ], timer: REST },
   ] },
   { key: "qua", name: "Quarta", short: "qua", summary: "Dia de treino com o personal.", steps: PERSONAL_DAY },
@@ -75,18 +75,18 @@ const DAYS = [
     WARMUP,
     { title: "Glúteo e panturrilha", detail: [
       "4 rounds, alternando os dois",
-      v("8 elevações pélvicas com uma perna no sofá, para cada perna", "elevação pélvica unilateral no sofá iniciante"),
-      v("40 panturrilhas em pé", "elevação de panturrilha em pé iniciante"),
+      v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
+      v("40 panturrilhas em pé", "fymX9oQ8IRM"),
     ], timer: REST },
     { title: "Isometria", detail: [
-      v("20 segundos de prancha lateral para cada lado", "prancha lateral com cotovelo iniciante"),
-      v("3 vezes 20 segundos de agachamento parado, bem fundo", "agachamento isométrico squat hold iniciante"),
+      v("20 segundos de prancha lateral para cada lado", "A0RGKVDnUok"),
+      v("3 vezes 20 segundos de agachamento parado, bem fundo", "9SykC08Be-I"),
     ] },
     { title: "Mini workout", detail: [
       "6 minutos sem parar, repetindo",
-      v("20 polichinelos", "polichinelo como fazer iniciante"),
-      v("10 passadas para trás", "afundo reverso passada para trás iniciante"),
-      v("10 abdominais", "abdominal simples como fazer iniciante"),
+      v("20 polichinelos", "l-60Ky-FJf4"),
+      v("10 passadas para trás", "c8cQBUxHrt8"),
+      v("10 abdominais", "w08qG9nQZ_Q"),
     ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
     INTERVALS,
     ARMS,
@@ -96,17 +96,17 @@ const DAYS = [
     WARMUP,
     { title: "Força", detail: [
       "2 rounds",
-      v("30 sentar e levantar da cadeira", "sentar e levantar da cadeira exercício iniciante"),
-      v("20 abdominais sit-up", "abdominal sit up como fazer iniciante"),
-      v("20 subidas no sofá", "subida no banco step up iniciante"),
+      v("30 sentar e levantar da cadeira", "Ow_BScDOP_o"),
+      v("20 abdominais sit-up", "NKb7inQj3m0"),
+      v("20 subidas no sofá", "aan-IIyLiKA"),
     ], timer: REST },
     { title: "Caminhada forte", detail: [
-      v("35 minutos, quase um trote", "caminhada rápida técnica iniciante"),
+      v("35 minutos, quase um trote", "DoPDU149KvU"),
     ] },
     { title: "Core no Fitness+", detail: ["Um treino de Core de 10 a 20 minutos"] },
   ] },
   { key: "dom", name: "Domingo", short: "dom", summary: "Recuperação ativa. Leve de propósito.", steps: [
-    { title: "Caminhada leve", detail: ["45 a 60 minutos"] },
+    { title: "Caminhada leve", detail: [v("45 a 60 minutos", "DoPDU149KvU")] },
     { title: "Yoga ou Pilates no Fitness+", detail: ["20 a 30 minutos"] },
   ] },
 ];
@@ -236,7 +236,10 @@ function timerButton(cfg) {
   return btn;
 }
 
-const YT = "https://www.youtube.com/results?search_query=";
+// Abre direto no app do YouTube. Fora do iPhone, abre no navegador.
+function videoHref(id) {
+  return isIOS() ? `youtube://www.youtube.com/watch?v=${id}` : `https://www.youtube.com/watch?v=${id}`;
+}
 
 function detailItem(d) {
   if (typeof d === "string") return el("li", { text: d });
@@ -244,8 +247,8 @@ function detailItem(d) {
     el("span", { text: d.text }),
     el("a", {
       class: "video",
-      href: YT + encodeURIComponent(d.q),
-      target: "_blank",
+      href: videoHref(d.id),
+      target: isIOS() ? null : "_blank",
       rel: "noopener",
       "aria-label": `Ver vídeo de ${d.text} no YouTube`,
       text: "ver vídeo",
