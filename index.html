@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>the rise of the warrior</title>
+  <meta name="theme-color" content="#1E2338">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="the rise of the warrior">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300..900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --night: #1E2338;
+      --dusk: #2A3050;
+      --line: #3B4268;
+      --bone: #EFEBE2;
+      --mist: #A7ABC4;
+      --sun: #F4A940;
+      --sun-ink: #2A1A00;
+      --done: #8DB59A;
+      --font: "Anybody", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--night);
+      color: var(--bone);
+      font-family: var(--font);
+      font-variation-settings: "wdth" 100;
+      font-size: 17px;
+      line-height: 1.45;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      max-width: 34rem;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 20px) 20px calc(var(--safe-bottom) + 40px);
+    }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
+
+    .brand {
+      margin: 0 0 22px;
+      font-size: 15px;
+      font-weight: 500;
+      font-variation-settings: "wdth" 140;
+      letter-spacing: 0.01em;
+      color: var(--mist);
+    }
+
+    .days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin: 0 0 28px;
+      padding: 0;
+      list-style: none;
+    }
+    .days button {
+      width: 100%;
+      min-height: 52px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 600;
+      font-variation-settings: "wdth" 85;
+      display: grid;
+      place-items: center;
+      gap: 2px;
+      padding: 6px 0;
+      cursor: pointer;
+    }
+    .days button[aria-pressed="true"] { background: var(--bone); color: var(--night); border-color: var(--bone); }
+    .days .mark { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+    .days .is-today .mark { background: var(--sun); }
+    .days .is-complete .mark { background: var(--done); }
+
+    .day-head h2 {
+      margin: 0;
+      font-size: clamp(40px, 12vw, 72px);
+      line-height: 0.92;
+      font-weight: 850;
+      font-variation-settings: "wdth" 150;
+      letter-spacing: -0.01em;
+      text-transform: lowercase;
+    }
+    .day-head p { margin: 10px 0 0; color: var(--mist); font-size: 16px; }
+
+    .horizon {
+      position: relative;
+      height: 6px;
+      margin: 18px 0 30px;
+      background: var(--dusk);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .horizon span {
+      position: absolute; inset: 0 auto 0 0;
+      width: 0;
+      background: var(--sun);
+      border-radius: 3px;
+      transition: width 400ms cubic-bezier(.2,.7,.2,1);
+    }
+
+    ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+
+    .step {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 30px 1fr;
+      column-gap: 12px;
+      align-items: start;
+    }
+    .step .n {
+      font-weight: 800;
+      font-variation-settings: "wdth" 60;
+      font-size: 20px;
+      line-height: 1.2;
+      color: var(--mist);
+    }
+    .step h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+    .step .detail { margin: 6px 0 0; padding: 0; list-style: none; color: var(--mist); }
+    .step .detail li + li { margin-top: 4px; }
+
+    .step.is-upcoming { opacity: 0.55; }
+    .step.is-upcoming .detail { display: none; }
+
+    .step.is-current {
+      background: var(--dusk);
+      border-color: var(--sun);
+      padding: 20px 18px 18px;
+    }
+    .step.is-current .n { color: var(--sun); font-size: 26px; }
+    .step.is-current h3 {
+      font-size: 26px;
+      font-weight: 800;
+      font-variation-settings: "wdth" 125;
+      line-height: 1.1;
+    }
+    .step.is-current .detail { color: var(--bone); font-size: 18px; margin-top: 10px; }
+
+    .step.is-done { border-style: dashed; padding: 10px 16px; }
+    .step.is-done .n { color: var(--done); }
+    .step.is-done h3 { font-weight: 500; color: var(--mist); text-decoration: line-through; text-decoration-color: var(--done); }
+    .step.is-done .detail { display: none; }
+
+    .actions { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 18px; }
+    .btn {
+      min-height: 60px;
+      border-radius: 12px;
+      border: 0;
+      font-size: 20px;
+      font-weight: 800;
+      font-variation-settings: "wdth" 120;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--sun); color: var(--sun-ink); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-quiet {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--bone);
+      font-size: 17px;
+      font-weight: 600;
+      min-height: 52px;
+    }
+    .btn-quiet.is-running { border-color: var(--sun); color: var(--sun); font-variant-numeric: tabular-nums; }
+    .undo {
+      grid-column: 1 / -1;
+      justify-self: start;
+      margin-top: 2px;
+      background: none; border: 0; padding: 4px 0;
+      color: var(--mist); font-size: 14px; text-decoration: underline; cursor: pointer;
+    }
+    .step.is-done .undo { grid-column: 2; }
+
+    .finished {
+      margin-top: 18px;
+      padding: 22px 18px;
+      border-radius: 14px;
+      background: var(--done);
+      color: #10261A;
+    }
+    .finished h3 { margin: 0; font-size: 26px; font-weight: 850; font-variation-settings: "wdth" 130; line-height: 1.1; }
+    .finished p { margin: 8px 0 0; }
+
+    .reminders {
+      margin-top: 44px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+    .reminders h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
+    .reminders p { margin: 0 0 14px; color: var(--mist); font-size: 15px; }
+    .reminders ol { margin: 0 0 4px; padding-left: 20px; color: var(--mist); font-size: 15px; }
+    .reminders .btn { width: 100%; }
+    .status { min-height: 1.4em; margin-top: 10px; font-size: 15px; color: var(--mist); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .horizon span { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="brand">the rise of the warrior</h1>
+
+    <nav aria-label="Dias da semana">
+      <ul class="days" id="days"></ul>
+    </nav>
+
+    <section aria-live="polite">
+      <header class="day-head">
+        <h2 id="day-name"></h2>
+        <p id="day-summary"></p>
+      </header>
+      <div class="horizon" aria-hidden="true"><span id="progress"></span></div>
+      <ol class="steps" id="steps"></ol>
+      <div id="finished"></div>
+    </section>
+
+    <section class="reminders" id="reminders" aria-labelledby="rem-title">
+      <h2 id="rem-title">Lembretes</h2>
+      <div id="rem-body"></div>
+      <div class="status" id="rem-status" role="status"></div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
