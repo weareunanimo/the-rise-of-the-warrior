@@ -2,6 +2,13 @@
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
+// ---------- modo demo ----------
+
+const DEMO = new URLSearchParams(location.search).has("demo");
+const PREFIX = DEMO ? "warrior-demo:" : "warrior:";
+
+// ---------- treinos ----------
+
 const REST = { label: "Descanso de 1 minuto", seconds: 60 };
 
 // Linha com vídeo de exemplo: v("texto", "id do vídeo no YouTube")
@@ -30,13 +37,10 @@ const ARMS = {
   ],
   timer: REST,
 };
-const PERSONAL_DAY = [
-  { title: "Treino com o personal", detail: ["Segue o que ele passar"] },
-  { title: "Caminhada leve", detail: [v("20 a 30 minutos, se sobrar energia", "DoPDU149KvU")] },
-];
 
-const DAYS = [
-  { key: "seg", name: "Segunda", short: "seg", summary: "Pernas, abdômen, corrida intervalada e braços.", steps: [
+// Os 5 treinos de casa, na ordem da semana. Eles ocupam os dias sem personal.
+const WORKOUTS = {
+  A: { name: "Pernas e corrida", home: 0, notice: "Pernas, abdômen e corrida intervalada.", steps: [
     WARMUP,
     { title: "Pernas e panturrilha", detail: [
       "4 rounds",
@@ -50,7 +54,7 @@ const DAYS = [
     INTERVALS,
     ARMS,
   ] },
-  { key: "ter", name: "Terça", short: "ter", summary: "Glúteo, prancha, caminhada forte e costas.", steps: [
+  B: { name: "Glúteo e caminhada", home: 1, notice: "Glúteo, prancha e caminhada forte.", steps: [
     WARMUP,
     { title: "Glúteo e abdômen", detail: [
       "4 rounds",
@@ -70,8 +74,7 @@ const DAYS = [
       v("10 perdigueiros para cada lado", "p6czwaejDY8"),
     ], timer: REST },
   ] },
-  { key: "qua", name: "Quarta", short: "qua", summary: "Dia de treino com o personal.", steps: PERSONAL_DAY },
-  { key: "qui", name: "Quinta", short: "qui", summary: "Glúteo, isometria, mini workout, corrida e braços.", steps: [
+  C: { name: "Isometria e corrida", home: 3, notice: "Isometria, mini workout e corrida intervalada.", steps: [
     WARMUP,
     { title: "Glúteo e panturrilha", detail: [
       "4 rounds, alternando os dois",
@@ -91,8 +94,7 @@ const DAYS = [
     INTERVALS,
     ARMS,
   ] },
-  { key: "sex", name: "Sexta", short: "sex", summary: "Dia de treino com o personal.", steps: PERSONAL_DAY },
-  { key: "sab", name: "Sábado", short: "sáb", summary: "Força, caminhada forte e core.", steps: [
+  D: { name: "Força e caminhada", home: 5, notice: "Força e 35 minutos de caminhada forte.", steps: [
     WARMUP,
     { title: "Força", detail: [
       "2 rounds",
@@ -105,78 +107,190 @@ const DAYS = [
     ] },
     { title: "Core no Fitness+", detail: ["Um treino de Core de 10 a 20 minutos"] },
   ] },
-  { key: "dom", name: "Domingo", short: "dom", summary: "Recuperação ativa. Leve de propósito.", steps: [
+  E: { name: "Recuperação ativa", home: 6, notice: "Caminhada leve e yoga ou pilates.", steps: [
     { title: "Caminhada leve", detail: [v("45 a 60 minutos", "DoPDU149KvU")] },
     { title: "Yoga ou Pilates no Fitness+", detail: ["20 a 30 minutos"] },
   ] },
-];
+};
+const ORDER = ["A", "B", "C", "D", "E"];
 
-// ---------- datas e progresso ----------
+const PERSONAL = { name: "Treino com o personal", steps: [
+  { title: "Treino com o personal", detail: ["Segue o que ele passar"] },
+  { title: "Caminhada leve", detail: [v("20 a 30 minutos, se sobrar energia", "DoPDU149KvU")] },
+] };
+const FREE = { name: "Dia livre", steps: [
+  { title: "Caminhada leve", detail: [v("20 a 30 minutos, se quiser", "DoPDU149KvU")] },
+] };
+
+const DAYS = [
+  { key: "seg", name: "Segunda", short: "seg" },
+  { key: "ter", name: "Terça", short: "ter" },
+  { key: "qua", name: "Quarta", short: "qua" },
+  { key: "qui", name: "Quinta", short: "qui" },
+  { key: "sex", name: "Sexta", short: "sex" },
+  { key: "sab", name: "Sábado", short: "sáb" },
+  { key: "dom", name: "Domingo", short: "dom" },
+];
+const DEFAULT_PERSONAL = [2, 4];
+
+// ---------- datas ----------
+
+function realTodayIndex() {
+  return (new Date().getDay() + 6) % 7; // 0 = segunda
+}
 
 function todayIndex() {
-  // getDay: 0 = domingo. A lista começa na segunda.
-  return (new Date().getDay() + 6) % 7;
+  if (DEMO) {
+    const saved = Number(read("demo-today", realTodayIndex()));
+    if (saved >= 0 && saved <= 6) return saved;
+  }
+  return realTodayIndex();
 }
 
-function dateOfWeekday(index) {
+function iso(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function dateOf(index) {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
-  d.setDate(d.getDate() - todayIndex() + index);
-  return d.toISOString().slice(0, 10);
+  d.setDate(d.getDate() - realTodayIndex() + index);
+  return iso(d);
 }
 
-function storeKey(index) {
-  return `warrior:done:${DAYS[index].key}:${dateOfWeekday(index)}`;
-}
+const weekStart = () => dateOf(0);
 
-function readDone(index) {
+// ---------- armazenamento ----------
+
+function read(key, fallback) {
   try {
-    return JSON.parse(localStorage.getItem(storeKey(index)) || "[]");
+    const raw = localStorage.getItem(PREFIX + key);
+    return raw === null ? fallback : JSON.parse(raw);
   } catch {
-    return [];
+    return fallback;
   }
 }
 
-function writeDone(index, done) {
+function write(key, value) {
   try {
-    localStorage.setItem(storeKey(index), JSON.stringify(done));
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch { /* armazenamento indisponível */ }
 }
+
+function remove(key) {
+  try {
+    localStorage.removeItem(PREFIX + key);
+  } catch { /* nada */ }
+}
+
+const overrides = () => read(`week:${weekStart()}`, {});
+
+// ---------- plano da semana ----------
+
+function defaultType(i) {
+  return DEFAULT_PERSONAL.includes(i) ? "personal" : "home";
+}
+
+function dayType(i, ov = overrides()) {
+  return ov[i] || defaultType(i);
+}
+
+// Distribui a fila de treinos de casa pelos dias sem personal.
+function weekPlan(ov = overrides()) {
+  const queue = [...ORDER];
+  const days = DAYS.map((_, i) => {
+    if (dayType(i, ov) === "personal") return { type: "personal" };
+    const w = queue.shift();
+    return w ? { type: "home", workout: w } : { type: "free" };
+  });
+  return { days, leftover: queue };
+}
+
+function dayContent(entry) {
+  if (entry.type === "personal") return { id: "P", ...PERSONAL };
+  if (entry.type === "free") return { id: "F", ...FREE };
+  return { id: entry.workout, ...WORKOUTS[entry.workout] };
+}
+
+function setDayType(i, type) {
+  const ov = { ...overrides() };
+  if (type === defaultType(i)) delete ov[i];
+  else ov[i] = type;
+  write(`week:${weekStart()}`, ov);
+  syncSchedule();
+}
+
+// Texto curto do que mudou de lugar depois de uma troca.
+function describeShift(before, after) {
+  const moves = [];
+  for (const id of ORDER) {
+    const from = before.days.findIndex((d) => d.workout === id);
+    const to = after.days.findIndex((d) => d.workout === id);
+    if (from !== to && to >= 0) moves.push(`${WORKOUTS[id].name} foi para ${DAYS[to].name.toLowerCase()}.`);
+    if (from >= 0 && to < 0) moves.push(`${WORKOUTS[id].name} ficou de fora desta semana.`);
+  }
+  return moves.join(" ");
+}
+
+// ---------- progresso ----------
+
+function doneKey(i, id) {
+  return `done:${dateOf(i)}:${id}`;
+}
+
+const readDone = (i, id) => read(doneKey(i, id), []);
+const writeDone = (i, id, done) => write(doneKey(i, id), done);
 
 // ---------- tela ----------
 
 let selected = todayIndex();
 let timer = null;
+let flash = "";
 
 const $ = (id) => document.getElementById(id);
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === null || v === undefined) continue;
-    if (k === "class") node.className = v;
-    else if (k === "text") node.textContent = v;
-    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v);
+  for (const [k, val] of Object.entries(attrs)) {
+    if (val === null || val === undefined || val === false) continue;
+    if (k === "class") node.className = val;
+    else if (k === "text") node.textContent = val;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), val);
+    else node.setAttribute(k, val);
   }
   for (const c of [].concat(children)) if (c) node.append(c);
   return node;
 }
 
-function renderDays() {
+function renderDays(plan) {
   const list = $("days");
   list.replaceChildren();
   DAYS.forEach((day, i) => {
-    const complete = readDone(i).length === day.steps.length;
-    const cls = [i === todayIndex() ? "is-today" : "", complete ? "is-complete" : ""].join(" ").trim();
-    const label = `${day.name}${i === todayIndex() ? ", hoje" : ""}${complete ? ", feito" : ""}`;
+    const content = dayContent(plan.days[i]);
+    const complete = readDone(i, content.id).length === content.steps.length;
+    const personal = plan.days[i].type === "personal";
+    const cls = [
+      i === todayIndex() ? "is-today" : "",
+      complete ? "is-complete" : "",
+      personal ? "is-personal" : "",
+    ].join(" ").trim();
+    const label = `${day.name}${i === todayIndex() ? ", hoje" : ""}${personal ? ", personal" : ""}${complete ? ", feito" : ""}`;
     list.append(el("li", {}, el("button", {
       class: cls,
+      type: "button",
       "aria-pressed": String(i === selected),
       "aria-label": label,
       onclick: () => selectDay(i),
     }, [el("span", { text: day.short }), el("span", { class: "mark", "aria-hidden": "true" })])));
   });
+
+  const left = $("leftover");
+  left.textContent = plan.leftover.length
+    ? `Fora desta semana: ${plan.leftover.map((id) => WORKOUTS[id].name).join(", ")}.`
+    : "";
 }
 
 function stopTimer() {
@@ -201,9 +315,7 @@ function beep() {
 }
 
 function fmt(sec) {
-  const m = Math.floor(sec / 60);
-  const s = String(sec % 60).padStart(2, "0");
-  return `${m}:${s}`;
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
 function timerButton(cfg) {
@@ -256,19 +368,68 @@ function detailItem(d) {
   ]);
 }
 
+function summaryFor(i, entry) {
+  if (entry.type === "personal") return "Dia de treino com o personal.";
+  if (entry.type === "free") return "Nada previsto. Se quiser, uma caminhada leve.";
+  const w = WORKOUTS[entry.workout];
+  const moved = w.home !== i ? ` Era o treino de ${DAYS[w.home].name.toLowerCase()}.` : "";
+  return `${w.name}.${moved}`;
+}
+
+function changeControl(i, entry) {
+  if (i < todayIndex()) return null;
+  const isToday = i === todayIndex();
+  const box = el("div", { class: "swap" });
+
+  const apply = (type) => {
+    const before = weekPlan();
+    setDayType(i, type);
+    const after = weekPlan();
+    flash = describeShift(before, after);
+    renderSteps();
+  };
+
+  if (entry.type === "personal") {
+    const extra = overrides()[i] === "personal";
+    box.append(el("button", {
+      class: "btn btn-quiet",
+      type: "button",
+      text: extra ? "Desfazer, sem personal neste dia" : (isToday ? "Hoje não teve personal" : "Não vai ter personal neste dia"),
+      onclick: () => apply("home"),
+    }));
+  } else {
+    box.append(el("button", {
+      class: "btn btn-quiet",
+      type: "button",
+      text: isToday ? "Treinei com o personal hoje" : "Vou treinar com o personal neste dia",
+      onclick: () => apply("personal"),
+    }));
+  }
+  if (flash) box.append(el("p", { class: "flash", role: "status", text: flash }));
+  return box;
+}
+
 function renderSteps() {
   stopTimer();
-  const day = DAYS[selected];
-  const done = readDone(selected);
-  const current = day.steps.findIndex((_, i) => !done.includes(i));
+  const plan = weekPlan();
+  const entry = plan.days[selected];
+  const content = dayContent(entry);
+  const done = readDone(selected, content.id);
+  const current = content.steps.findIndex((_, i) => !done.includes(i));
 
-  $("day-name").textContent = day.name;
-  $("day-summary").textContent = `${day.summary} ${done.length} de ${day.steps.length} feitas.`;
-  $("progress").style.width = `${(done.length / day.steps.length) * 100}%`;
+  $("day-name").textContent = DAYS[selected].name;
+  $("day-summary").textContent = `${summaryFor(selected, entry)} ${done.length} de ${content.steps.length} feitas.`;
+  $("progress").style.width = `${(done.length / content.steps.length) * 100}%`;
+
+  const swap = $("swap");
+  swap.replaceChildren();
+  const control = changeControl(selected, entry);
+  if (control) swap.append(control);
+  flash = "";
 
   const list = $("steps");
   list.replaceChildren();
-  day.steps.forEach((step, i) => {
+  content.steps.forEach((step, i) => {
     const isDone = done.includes(i);
     const isCurrent = i === current;
     const state = isDone ? "is-done" : isCurrent ? "is-current" : "is-upcoming";
@@ -288,12 +449,12 @@ function renderSteps() {
         class: "btn btn-primary",
         type: "button",
         text: "Feito",
-        onclick: () => markDone(i),
+        onclick: () => markDone(content.id, i),
       }));
       body.push(actions);
     }
     if (isDone) {
-      body.push(el("button", { class: "undo", type: "button", text: "Desfazer", onclick: () => undo(i) }));
+      body.push(el("button", { class: "undo", type: "button", text: "Desfazer", onclick: () => undo(content.id, i) }));
     }
 
     list.append(el("li", { class: `step ${state}`, "aria-current": isCurrent ? "step" : null }, body));
@@ -303,29 +464,30 @@ function renderSteps() {
   fin.replaceChildren();
   if (current === -1) {
     fin.append(el("div", { class: "finished" }, [
-      el("h3", { text: `${day.name} concluída.` }),
+      el("h3", { text: `${DAYS[selected].name} concluída.` }),
       el("p", { text: "Tudo feito. Bebe água e descansa." }),
     ]));
   }
-  renderDays();
+  renderDays(plan);
 }
 
-function markDone(i) {
-  const done = readDone(selected);
+function markDone(id, i) {
+  const done = readDone(selected, id);
   if (!done.includes(i)) done.push(i);
-  writeDone(selected, done);
+  writeDone(selected, id, done);
   renderSteps();
   const next = document.querySelector(".step.is-current");
   if (next) next.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
 }
 
-function undo(i) {
-  writeDone(selected, readDone(selected).filter((x) => x !== i));
+function undo(id, i) {
+  writeDone(selected, id, readDone(selected, id).filter((x) => x !== i));
   renderSteps();
 }
 
 function selectDay(i) {
   selected = i;
+  flash = "";
   renderSteps();
   const url = new URL(location.href);
   url.searchParams.set("dia", DAYS[i].key);
@@ -354,23 +516,33 @@ function setStatus(text) {
   $("rem-status").textContent = text;
 }
 
-async function saveSubscription(sub) {
+async function post(body) {
   const res = await fetch(SUBSCRIBE_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ subscription: sub.toJSON() }),
-  });
-  if (!res.ok) throw new Error(`save ${res.status}`);
-}
-
-async function sendTest(sub) {
-  const res = await fetch(SUBSCRIBE_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "test", endpoint: sub.endpoint }),
+    body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) throw new Error(`test ${res.status}`);
+  if (!res.ok) throw new Error(`${body.action || "save"} ${res.status}`);
+  return data;
+}
+
+const currentSchedule = () => ({ week: weekStart(), overrides: overrides() });
+
+async function currentSubscription() {
+  if (DEMO || !pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+// Mantém o servidor sabendo quais dias viraram personal, para os lembretes certos.
+async function syncSchedule() {
+  try {
+    const sub = await currentSubscription();
+    if (sub) await post({ action: "schedule", endpoint: sub.endpoint, schedule: currentSchedule() });
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 async function enableReminders() {
@@ -383,11 +555,11 @@ async function enableReminders() {
   try {
     setStatus("Ativando...");
     const reg = await navigator.serviceWorker.ready;
-    const keyRes = await fetch(SUBSCRIBE_URL);
-    const { publicKey } = await keyRes.json();
+    const { publicKey } = await (await fetch(SUBSCRIBE_URL)).json();
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
-    await saveSubscription(sub);
-    await sendTest(sub);
+    await post({ subscription: sub.toJSON(), schedule: currentSchedule() });
+    const t = await post({ action: "test", endpoint: sub.endpoint });
+    if (!t.ok) throw new Error("test");
     setStatus("Pronto. Chegou uma notificação de teste agora.");
     renderReminders();
   } catch (e) {
@@ -400,6 +572,10 @@ async function renderReminders() {
   const box = $("rem-body");
   box.replaceChildren();
 
+  if (DEMO) {
+    box.append(el("p", { text: "No modo demo os lembretes de verdade ficam de fora. Use Simular notificação, lá em cima." }));
+    return;
+  }
   if (isIOS() && !isStandalone()) {
     box.append(
       el("p", { text: "Para receber os lembretes às 7h, o app precisa estar na tela de início." }),
@@ -416,13 +592,11 @@ async function renderReminders() {
     return;
   }
 
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription();
-
+  const sub = await currentSubscription();
   if (sub && Notification.permission === "granted") {
-    saveSubscription(sub).catch(() => {}); // mantém a inscrição atualizada no servidor
+    post({ subscription: sub.toJSON(), schedule: currentSchedule() }).catch(() => {});
     box.append(
-      el("p", { text: "Ativos. Às 7h de segunda, terça, quinta, sábado e domingo, com o treino do dia." }),
+      el("p", { text: "Ativos. Às 7h nos dias de treino em casa, com o treino do dia. Dias de personal ficam sem aviso." }),
       el("button", {
         class: "btn btn-quiet",
         type: "button",
@@ -430,8 +604,8 @@ async function renderReminders() {
         onclick: async () => {
           setStatus("Enviando...");
           try {
-            await sendTest(sub);
-            setStatus("Enviada.");
+            const t = await post({ action: "test", endpoint: sub.endpoint });
+            setStatus(t.ok ? "Enviada." : "Não consegui enviar. Tente ativar de novo.");
           } catch {
             setStatus("Não consegui enviar. Tente ativar de novo.");
           }
@@ -442,9 +616,83 @@ async function renderReminders() {
   }
 
   box.append(
-    el("p", { text: "Um aviso às 7h de segunda, terça, quinta, sábado e domingo. Tocar no aviso abre o treino do dia." }),
+    el("p", { text: "Um aviso às 7h nos dias de treino em casa. Tocar no aviso abre o treino do dia." }),
     el("button", { class: "btn btn-primary", type: "button", text: "Ativar lembretes", onclick: enableReminders }),
   );
+}
+
+// ---------- painel do modo demo ----------
+
+function renderDemoBar() {
+  const bar = $("demo");
+  if (!DEMO) {
+    bar.hidden = true;
+    $("demo-link").hidden = false;
+    return;
+  }
+  $("demo-link").hidden = true;
+  bar.hidden = false;
+  bar.replaceChildren();
+
+  const exit = new URL(location.href);
+  exit.searchParams.delete("demo");
+  exit.searchParams.delete("dia");
+
+  const select = el("select", { id: "demo-day", "aria-label": "Simular que hoje é" },
+    DAYS.map((d, i) => el("option", { value: String(i), text: d.name, selected: i === todayIndex() ? "selected" : null })));
+  select.addEventListener("change", () => {
+    write("demo-today", Number(select.value));
+    $("demo-notice").replaceChildren();
+    selectDay(todayIndex());
+  });
+
+  bar.append(
+    el("p", { class: "demo-title", text: "Modo demo. Nada aqui mexe nos seus treinos de verdade." }),
+    el("label", { class: "demo-row", for: "demo-day" }, [el("span", { text: "Simular que hoje é" }), select]),
+    el("div", { class: "demo-actions" }, [
+      el("button", { class: "btn btn-quiet", type: "button", text: "Simular notificação das 7h", onclick: simulateNotice }),
+      el("button", {
+        class: "btn btn-quiet",
+        type: "button",
+        text: "Zerar demo",
+        onclick: () => {
+          Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
+          $("demo-notice").replaceChildren();
+          renderDemoBar();
+          selectDay(todayIndex());
+        },
+      }),
+      el("a", { class: "btn btn-quiet demo-exit", href: exit.pathname + exit.search, text: "Sair do demo" }),
+    ]),
+    el("div", { id: "demo-notice", "aria-live": "polite" }),
+  );
+}
+
+function simulateNotice() {
+  const box = $("demo-notice");
+  box.replaceChildren();
+  const i = todayIndex();
+  const entry = weekPlan().days[i];
+  if (entry.type !== "home") {
+    box.append(el("p", { class: "flash", text: `Hoje às 7h não chega notificação, porque ${DAYS[i].name.toLowerCase()} está como ${entry.type === "personal" ? "dia de personal" : "dia livre"}.` }));
+    return;
+  }
+  box.append(el("button", {
+    class: "fake-push",
+    type: "button",
+    onclick: () => {
+      box.replaceChildren();
+      selectDay(i);
+      $("day-name").scrollIntoView({ block: "start" });
+    },
+  }, [
+    el("img", { src: "icons/icon-192.png", alt: "", width: "38", height: "38" }),
+    el("span", {}, [
+      el("strong", { text: "the rise of the warrior" }),
+      el("span", { text: `${DAYS[i].name}. ${WORKOUTS[entry.workout].notice}` }),
+      el("small", { text: "Toque para abrir o treino" }),
+    ]),
+  ]));
 }
 
 // ---------- início ----------
@@ -464,6 +712,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") renderSteps();
 });
 
+renderDemoBar();
 selected = dayFromUrl();
 renderSteps();
 renderReminders();

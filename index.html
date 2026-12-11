@@ -188,6 +188,7 @@
       font-weight: 600;
       min-height: 52px;
     }
+    .btn-quiet { font-variation-settings: "wdth" 100; }
     .btn-quiet.is-running { border-color: var(--sun); color: var(--sun); font-variant-numeric: tabular-nums; }
     .undo {
       grid-column: 1 / -1;
@@ -219,6 +220,69 @@
     .reminders .btn { width: 100%; }
     .status { min-height: 1.4em; margin-top: 10px; font-size: 15px; color: var(--mist); }
 
+    .days .is-personal { border-style: dashed; border-color: var(--mist); }
+    .days [aria-pressed="true"].is-personal { border-style: solid; }
+    .legend { margin: -16px 0 24px; font-size: 14px; color: var(--mist); }
+    .legend span { display: block; }
+    .legend span:empty { display: none; }
+
+    .swap { display: grid; gap: 8px; margin: -12px 0 26px; }
+    .swap .btn { min-height: 46px; font-size: 16px; }
+    .flash { margin: 0; font-size: 15px; color: var(--sun); }
+
+    .demo-link {
+      display: inline-block;
+      margin-top: 22px;
+      padding: 6px 0;
+      color: var(--mist);
+      font-size: 15px;
+    }
+
+    .demo {
+      margin: 0 0 26px;
+      padding: 16px;
+      border-radius: 14px;
+      border: 2px solid var(--sun);
+      display: grid;
+      gap: 12px;
+    }
+    .demo-title { margin: 0; font-weight: 700; color: var(--sun); }
+    .demo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+    .demo select {
+      font: inherit;
+      font-size: 16px;
+      color: var(--night);
+      background: var(--bone);
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-height: 44px;
+    }
+    .demo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .demo-actions .btn { min-height: 46px; font-size: 15px; }
+    .demo-actions .btn:first-child { grid-column: 1 / -1; }
+    .demo-exit { display: grid; place-items: center; text-decoration: none; }
+
+    .fake-push {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 12px;
+      align-items: center;
+      text-align: left;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 18px;
+      background: #EDEBF3;
+      color: #15182A;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+    .fake-push img { border-radius: 9px; }
+    .fake-push span { display: grid; gap: 1px; font-size: 15px; line-height: 1.3; }
+    .fake-push strong { font-size: 14px; }
+    .fake-push small { color: #5B6078; font-size: 13px; }
+
     @media (prefers-reduced-motion: reduce) {
       .horizon span { transition: none; }
     }
@@ -226,11 +290,14 @@
 </head>
 <body>
   <main>
+    <section class="demo" id="demo" hidden aria-label="Modo demo"></section>
+
     <h1 class="brand">the rise of the warrior</h1>
 
     <nav aria-label="Dias da semana">
       <ul class="days" id="days"></ul>
     </nav>
+    <p class="legend"><span>Borda tracejada é dia de personal.</span><span id="leftover"></span></p>
 
     <section aria-live="polite">
       <header class="day-head">
@@ -238,6 +305,7 @@
         <p id="day-summary"></p>
       </header>
       <div class="horizon" aria-hidden="true"><span id="progress"></span></div>
+      <div id="swap"></div>
       <ol class="steps" id="steps"></ol>
       <div id="finished"></div>
     </section>
@@ -246,6 +314,7 @@
       <h2 id="rem-title">Lembretes</h2>
       <div id="rem-body"></div>
       <div class="status" id="rem-status" role="status"></div>
+      <a class="demo-link" id="demo-link" href="?demo=1" hidden>Abrir modo demo</a>
     </section>
   </main>
   <script src="app.js"></script>
