@@ -19,107 +19,98 @@ const WARMUP = { title: "Aquecimento", detail: [
   v("Marcha no lugar", "Co1F2qhsZe4"),
   v("Polichinelo leve", "l-60Ky-FJf4"),
 ] };
-const INTERVALS = {
-  title: "Corrida intervalada",
-  detail: [
-    "3 vezes, corre 1 minuto e caminha 3",
-    "2 vezes, corre 1 minuto e caminha 2",
-    "2 vezes, corre 1 minuto e caminha 1",
-    v("Corrida num ritmo que você aguenta por 1 minuto", "PwQ8mX_OdEM"),
-  ],
-};
-const ARMS = {
-  title: "Braços",
-  detail: [
-    "3 rounds",
-    v("10 flexões com as mãos no sofá", "5mKAQdphXJs"),
-    v("10 mergulhos de tríceps no sofá", "gAvstToO_hg"),
-  ],
-  timer: REST,
-};
+const WALK_VIDEO = "DoPDU149KvU";
 
 // Os 5 treinos de casa, na ordem da semana. Eles ocupam os dias sem personal.
+// kind separa força, core e HIIT de caminhada e corrida. Nunca os dois no mesmo treino.
 const WORKOUTS = {
-  A: { name: "Pernas e corrida", home: 0, notice: "Pernas, abdômen e corrida intervalada.", steps: [
-    WARMUP,
-    { title: "Pernas e panturrilha", detail: [
-      "4 rounds",
-      v("20 agachamentos levantando do sofá", "-XhTQV3P2G4"),
-      v("20 plank up and down", "6iWGwv0TccI"),
-      v("20 subidas na ponta do pé", "fymX9oQ8IRM"),
-    ], timer: REST },
-    { title: "Abdominal", detail: [
-      v("60 abdominais sit-up com travesseiro na lombar, no seu ritmo", "NKb7inQj3m0"),
+  A: { name: "Força pernas e core", kind: "forca", home: 0, minutes: "35 a 40 min",
+    notice: "Força. Pernas, glúteo e core.", steps: [
+      WARMUP,
+      { title: "Pernas e panturrilha", detail: [
+        "4 rounds",
+        v("20 agachamentos levantando do sofá", "-XhTQV3P2G4"),
+        v("20 plank up and down", "6iWGwv0TccI"),
+        v("20 subidas na ponta do pé", "fymX9oQ8IRM"),
+      ], timer: REST },
+      { title: "Glúteo e abdômen", detail: [
+        "4 rounds",
+        v("20 heel touch", "d7QL4P3cVAo"),
+        v("10 elevações pélvicas", "FsJDM2QjKeM"),
+      ], timer: REST },
+      { title: "Core", detail: [
+        v("60 abdominais sit-up com travesseiro na lombar, no seu ritmo", "NKb7inQj3m0"),
+        v("2 minutos de prancha no total, pode dividir em partes", "O2iNl4-nftQ"),
+        v("10 perdigueiros para cada lado", "p6czwaejDY8"),
+      ] },
     ] },
-    INTERVALS,
-    ARMS,
-  ] },
-  B: { name: "Glúteo e caminhada", home: 1, notice: "Glúteo, prancha e caminhada forte.", steps: [
-    WARMUP,
-    { title: "Glúteo e abdômen", detail: [
-      "4 rounds",
-      v("20 heel touch", "d7QL4P3cVAo"),
-      v("10 elevações pélvicas", "FsJDM2QjKeM"),
-    ], timer: REST },
-    { title: "Prancha", detail: [
-      v("2 minutos no total, pode dividir em partes", "O2iNl4-nftQ"),
+  B: { name: "Corrida intervalada", kind: "cardio", home: 1, minutes: "35 min",
+    notice: "Cardio. Corrida intervalada.", steps: [
+      { title: "Caminhada leve", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
+      { title: "Intervalos", detail: [
+        "3 vezes, corre 1 minuto e caminha 3",
+        "2 vezes, corre 1 minuto e caminha 2",
+        "2 vezes, corre 1 minuto e caminha 1",
+        v("Corrida num ritmo que você aguenta por 1 minuto", "PwQ8mX_OdEM"),
+      ] },
+      { title: "Caminhada para desacelerar", detail: [v("5 a 10 minutos em ritmo moderado", WALK_VIDEO)] },
     ] },
-    { title: "Caminhada forte", detail: [
-      v("30 a 35 minutos, quase um trote", "DoPDU149KvU"),
-      "Pequenas pausas de caminhada leve quando precisar",
+  C: { name: "Caminhada forte", kind: "cardio", home: 3, minutes: "40 min",
+    notice: "Cardio. 40 minutos de caminhada forte.", steps: [
+      { title: "Caminhada leve", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
+      { title: "Caminhada forte", detail: [
+        v("30 minutos, quase um trote", WALK_VIDEO),
+        "Falar dá, mas com dificuldade. Pequenas pausas de caminhada leve quando precisar",
+      ], timer: { label: "Cronômetro de 30 minutos", seconds: 1800 } },
+      { title: "Caminhada para desacelerar", detail: ["5 minutos em ritmo leve"] },
     ] },
-    { title: "Costas", detail: [
-      "3 rounds",
-      v("12 superman", "jQbyjhC0HjY"),
-      v("10 perdigueiros para cada lado", "p6czwaejDY8"),
-    ], timer: REST },
-  ] },
-  C: { name: "Isometria e corrida", home: 3, notice: "Isometria, mini workout e corrida intervalada.", steps: [
-    WARMUP,
-    { title: "Glúteo e panturrilha", detail: [
-      "4 rounds, alternando os dois",
-      v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
-      v("40 panturrilhas em pé", "fymX9oQ8IRM"),
-    ], timer: REST },
-    { title: "Isometria", detail: [
-      v("20 segundos de prancha lateral para cada lado", "A0RGKVDnUok"),
-      v("3 vezes 20 segundos de agachamento parado, bem fundo", "9SykC08Be-I"),
+  D: { name: "Força corpo todo e HIIT", kind: "forca", home: 5, minutes: "40 a 45 min",
+    notice: "Força. Corpo todo e 6 minutos de HIIT.", steps: [
+      WARMUP,
+      { title: "Força", detail: [
+        "2 rounds",
+        v("30 sentar e levantar da cadeira", "Ow_BScDOP_o"),
+        v("20 abdominais sit-up", "NKb7inQj3m0"),
+        v("20 subidas no sofá", "aan-IIyLiKA"),
+      ], timer: REST },
+      { title: "Glúteo e panturrilha", detail: [
+        "4 rounds, alternando os dois",
+        v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
+        v("40 panturrilhas em pé", "fymX9oQ8IRM"),
+      ], timer: REST },
+      { title: "Braços e costas", detail: [
+        "3 rounds",
+        v("10 flexões com as mãos no sofá", "5mKAQdphXJs"),
+        v("10 mergulhos de tríceps no sofá", "gAvstToO_hg"),
+        v("12 superman", "jQbyjhC0HjY"),
+      ], timer: REST },
+      { title: "Isometria", detail: [
+        v("20 segundos de prancha lateral para cada lado", "A0RGKVDnUok"),
+        v("3 vezes 20 segundos de agachamento parado, bem fundo", "9SykC08Be-I"),
+      ] },
+      { title: "HIIT", detail: [
+        "6 minutos sem parar, repetindo",
+        v("20 polichinelos", "l-60Ky-FJf4"),
+        v("10 passadas para trás", "c8cQBUxHrt8"),
+        v("10 abdominais", "w08qG9nQZ_Q"),
+      ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
     ] },
-    { title: "Mini workout", detail: [
-      "6 minutos sem parar, repetindo",
-      v("20 polichinelos", "l-60Ky-FJf4"),
-      v("10 passadas para trás", "c8cQBUxHrt8"),
-      v("10 abdominais", "w08qG9nQZ_Q"),
-    ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
-    INTERVALS,
-    ARMS,
-  ] },
-  D: { name: "Força e caminhada", home: 5, notice: "Força e 35 minutos de caminhada forte.", steps: [
-    WARMUP,
-    { title: "Força", detail: [
-      "2 rounds",
-      v("30 sentar e levantar da cadeira", "Ow_BScDOP_o"),
-      v("20 abdominais sit-up", "NKb7inQj3m0"),
-      v("20 subidas no sofá", "aan-IIyLiKA"),
-    ], timer: REST },
-    { title: "Caminhada forte", detail: [
-      v("35 minutos, quase um trote", "DoPDU149KvU"),
+  E: { name: "Caminhada longa", kind: "cardio", home: 6, minutes: "45 min",
+    notice: "Cardio. 45 minutos de caminhada.", steps: [
+      { title: "Caminhada longa", detail: [
+        v("45 minutos em ritmo confortável", WALK_VIDEO),
+        "Dá para conversar. Se sobrar fôlego, acelera nos últimos 10 minutos",
+      ], timer: { label: "Cronômetro de 45 minutos", seconds: 2700 } },
     ] },
-    { title: "Core no Fitness+", detail: ["Um treino de Core de 10 a 20 minutos"] },
-  ] },
-  E: { name: "Recuperação ativa", home: 6, notice: "Caminhada leve e yoga ou pilates.", steps: [
-    { title: "Caminhada leve", detail: [v("45 a 60 minutos", "DoPDU149KvU")] },
-    { title: "Yoga ou Pilates no Fitness+", detail: ["20 a 30 minutos"] },
-  ] },
 };
 const ORDER = ["A", "B", "C", "D", "E"];
+const KIND_LABEL = { forca: "força", cardio: "cardio" };
 
 const PERSONAL = { name: "Treino com o personal", steps: [
   { title: "Treino com o personal", detail: ["Segue o que ele passar"] },
-  { title: "Caminhada leve", detail: [v("20 a 30 minutos, se sobrar energia", "DoPDU149KvU")] },
 ] };
 const FREE = { name: "Dia livre", steps: [
-  { title: "Caminhada leve", detail: [v("20 a 30 minutos, se quiser", "DoPDU149KvU")] },
+  { title: "Dia livre", detail: ["Nada previsto. Se quiser, uma caminhada leve de 30 minutos."] },
 ] };
 
 const DAYS = [
@@ -267,7 +258,6 @@ let selected = todayIndex();
 let timer = null;
 let flash = "";
 let expanded = new Set(); // etapas abertas para olhar antes da hora
-let picking = false; // lista de troca de treino aberta
 
 const $ = (id) => document.getElementById(id);
 
@@ -389,10 +379,10 @@ function detailItem(d) {
 
 function summaryFor(i, entry) {
   if (entry.type === "personal") return "Dia de treino com o personal.";
-  if (entry.type === "free") return "Nada previsto. Se quiser, uma caminhada leve.";
+  if (entry.type === "free") return "Dia livre.";
   const w = WORKOUTS[entry.workout];
   const moved = w.home !== i ? ` Era o treino de ${DAYS[w.home].name.toLowerCase()}.` : "";
-  return `${w.name}.${moved}`;
+  return `${w.name}, ${w.minutes}.${moved}`;
 }
 
 function changeControl(i, entry) {
@@ -401,8 +391,7 @@ function changeControl(i, entry) {
   const box = el("div", { class: "swap" });
 
   const apply = (type) => {
-    picking = false;
-    const before = weekPlan();
+      const before = weekPlan();
     setDayType(i, type);
     const after = weekPlan();
     flash = describeShift(before, after);
@@ -430,55 +419,36 @@ function changeControl(i, entry) {
   return box;
 }
 
-function swapControl(i, entry) {
-  if (!picking) {
-    return [el("button", {
-      class: "btn btn-quiet",
-      type: "button",
-      text: "Trocar treino",
-      onclick: () => {
-        picking = true;
-        renderSteps();
-      },
-    })];
-  }
-
+// Com quem trocar: o treino mais próximo do tipo oposto (força por cardio e vice-versa).
+// Se não houver, o mais próximo de qualquer tipo. Os que ficaram de fora da semana entram por último.
+function swapTarget(i, entry) {
   const plan = weekPlan();
-  const options = [];
+  const kind = WORKOUTS[entry.workout].kind;
+  const candidates = [];
   plan.days.forEach((d, j) => {
-    if (d.type === "home" && j !== i && j >= todayIndex()) {
-      options.push({ id: d.workout, where: j === todayIndex() ? "Previsto para hoje." : `Previsto para ${DAYS[j].name.toLowerCase()}.` });
-    }
+    if (d.type === "home" && j > i) candidates.push({ id: d.workout, day: j });
   });
-  plan.leftover.forEach((id) => options.push({ id, where: "Fora desta semana." }));
+  plan.leftover.forEach((id) => candidates.push({ id, day: null }));
+  return candidates.find((c) => WORKOUTS[c.id].kind !== kind) || candidates[0] || null;
+}
 
-  const list = el("div", { class: "picker", role: "group", "aria-label": "Escolha o treino para este dia" }, [
-    el("p", { class: "picker-title", text: `Trocar ${WORKOUTS[entry.workout].name} por` }),
-  ]);
-  if (!options.length) list.append(el("p", { class: "flash", text: "Não sobrou outro treino nesta semana para trocar." }));
-  options.forEach((o) => list.append(el("button", {
-    class: "pick",
+function swapControl(i, entry) {
+  const target = swapTarget(i, entry);
+  if (!target) return [];
+  const where = target.day === null ? "que ficou fora da semana" : `que estava ${target.day >= 5 ? "no" : "na"} ${DAYS[target.day].name.toLowerCase()}`;
+  return [el("button", {
+    class: "btn btn-quiet btn-swap",
     type: "button",
+    "aria-label": `Trocar por ${WORKOUTS[target.id].name}, ${where}`,
     onclick: () => {
       const before = weekPlan();
-      swapWorkouts(entry.workout, o.id);
+      swapWorkouts(entry.workout, target.id);
       const after = weekPlan();
-      picking = false;
       expanded = new Set();
       flash = describeShift(before, after);
       renderSteps();
     },
-  }, [el("strong", { text: WORKOUTS[o.id].name }), el("span", { text: `${WORKOUTS[o.id].notice} ${o.where}` })])));
-  list.append(el("button", {
-    class: "btn btn-quiet",
-    type: "button",
-    text: "Cancelar",
-    onclick: () => {
-      picking = false;
-      renderSteps();
-    },
-  }));
-  return [list];
+  }, [el("span", { text: `Trocar por ${WORKOUTS[target.id].name}` }), el("small", { text: where })])];
 }
 
 function renderSteps() {
@@ -490,7 +460,7 @@ function renderSteps() {
   const current = content.steps.findIndex((_, i) => !done.includes(i));
 
   $("day-name").textContent = DAYS[selected].name;
-  $("day-summary").textContent = `${summaryFor(selected, entry)} ${done.length} de ${content.steps.length} feitas.`;
+  $("day-summary").textContent = `${summaryFor(selected, entry)} ${done.length} de ${content.steps.length} ${content.steps.length === 1 ? "feita" : "feitas"}.`;
   $("progress").style.width = `${(done.length / content.steps.length) * 100}%`;
 
   const swap = $("swap");
@@ -573,7 +543,6 @@ function undo(id, i) {
 function selectDay(i) {
   selected = i;
   flash = "";
-  picking = false;
   expanded = new Set();
   renderSteps();
   const url = new URL(location.href);
