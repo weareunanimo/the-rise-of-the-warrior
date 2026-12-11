@@ -7,15 +7,21 @@
 // Estado (guardado no aparelho e enviado ao servidor):
 // {
 //   start: "AAAA-MM-DD",          primeiro dia da fila
-//   swaps: { "k": "A" },          trocas de treino por posição da fila
+//   swaps: { "k": "A" },          trocas de treino por posição da fila (A a E ou T1, T2...)
 //   overrides: { "AAAA-MM-DD": "personal" | "skip" },
 //                                 personal: treinou com o personal neste dia (o treino previsto passa para o dia seguinte)
 //                                 skip: não teve o personal previsto, a fila pula o personal
 //   completed: { "AAAA-MM-DD": k } posição da fila concluída naquele dia
 // }
 
-// Ordem base por dia da semana (0 = segunda). P = treino com o personal.
+// Ordem base por dia da semana (0 = segunda). P = treino com o personal, no box.
 export const TEMPLATE = ["A", "B", "P", "C", "P", "D", "E"];
+
+// Treinos de casa com data marcada (os PDFs que o personal escreve).
+// Ocupam a posição da fila prevista para aquela data, no lugar do treino da ordem base.
+export const FIXED = {
+  "2026-12-11": "T1",
+};
 
 export const META = {
   A: { name: "Força pernas e glúteo", kind: "forca", notice: "Força. Pernas, glúteo e prancha." },
@@ -23,12 +29,8 @@ export const META = {
   C: { name: "Caminhada forte", kind: "cardio", notice: "Cardio. 40 minutos de caminhada forte." },
   D: { name: "Força pernas e braços", kind: "forca", notice: "Força. Pernas, braços e prancha lateral." },
   E: { name: "Caminhada longa", kind: "cardio", notice: "Cardio. 45 minutos de caminhada." },
+  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", notice: "Força. Glúteo, isometria e mini workout, do PDF do personal." },
   P: { name: "Treino com o personal", kind: "personal", notice: null },
-};
-
-// Treinos que o personal manda em PDF, pela data original prevista na fila.
-export const PERSONAL_SESSIONS_META = {
-  "2026-12-11": { name: "Treino do personal", notice: "Treino do personal. Glúteo, isometria e mini workout." },
 };
 
 export const DAY_NAMES = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
@@ -46,7 +48,7 @@ export function weekdayOf(iso) {
 
 export function itemAt(state, k) {
   const planned = addDays(state.start, k);
-  const id = (state.swaps && state.swaps[k]) || TEMPLATE[weekdayOf(planned)];
+  const id = (state.swaps && state.swaps[k]) || FIXED[planned] || TEMPLATE[weekdayOf(planned)];
   return { k, id, planned };
 }
 
@@ -102,13 +104,12 @@ export function walk(state, today, until) {
 }
 
 // Texto do lembrete das 7h para o dia, ou null quando não deve avisar
-// (personal presencial sem treino em PDF).
+// (dia de personal no box).
 export function noticeFor(state, today) {
   const entry = walk(state, today, today).find((e) => e.date === today);
   if (!entry || entry.extra) return null;
   const { id, planned } = entry.item;
-  const pdf = id === "P" ? PERSONAL_SESSIONS_META[planned] : null;
-  const text = pdf ? pdf.notice : META[id].notice;
+  const text = META[id] && META[id].notice;
   if (!text) return null;
   const rolled = planned < today ? " Ficou de um dia anterior." : "";
   return `${DAY_NAMES[weekdayOf(today)]}. ${text}${rolled}`;

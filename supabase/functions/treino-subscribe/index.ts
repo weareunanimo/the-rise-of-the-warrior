@@ -51,13 +51,13 @@ function validEndpoint(endpoint: unknown): endpoint is string {
 }
 
 // schedule = estado da fila do app (ver plan.js):
-// { start, swaps: { "k": "A".."E" }, overrides: { "AAAA-MM-DD": "personal" | "skip" }, completed: { "AAAA-MM-DD": k | "extra" } }
+// { start, swaps: { "k": "A".."E" | "T1".. }, overrides: { "AAAA-MM-DD": "personal" | "skip" }, completed: { "AAAA-MM-DD": k | "extra" } }
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 function cleanSchedule(raw: any) {
   if (!raw || typeof raw.start !== "string" || !ISO.test(raw.start)) return null;
   const swaps: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.swaps ?? {})) {
-    if (/^\d{1,5}$/.test(k) && typeof v === "string" && /^[A-E]$/.test(v)) swaps[k] = v;
+    if (/^\d{1,5}$/.test(k) && typeof v === "string" && /^([A-E]|T\d{1,3})$/.test(v)) swaps[k] = v;
   }
   const overrides: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.overrides ?? {})) {

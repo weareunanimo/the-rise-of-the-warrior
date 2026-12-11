@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "warrior-v9";
+const CACHE = "warrior-v10";
 const SHELL = ["./", "index.html", "app.js", "plan.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {

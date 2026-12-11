@@ -24,7 +24,7 @@ const WALK_VIDEO = "DoPDU149KvU";
 // Os 5 treinos de casa, na ordem da semana. Eles ocupam os dias sem personal.
 // kind separa força, core e HIIT de caminhada e corrida. Nunca os dois no mesmo treino.
 const WORKOUTS = {
-  A: { name: "Força pernas e glúteo", kind: "forca", home: 0, minutes: "30 min",
+  A: { name: "Força pernas e glúteo", kind: "forca", minutes: "30 min",
     notice: "Força. Pernas, glúteo e prancha.", steps: [
       { ...WARMUP, time: "5 min" },
       { title: "Pernas", time: "8 min", detail: [
@@ -41,7 +41,7 @@ const WORKOUTS = {
         v("3 vezes 30 segundos, com 30 segundos de descanso", "O2iNl4-nftQ"),
       ] },
     ] },
-  B: { name: "Corrida intervalada", kind: "cardio", home: 1, minutes: "35 min",
+  B: { name: "Corrida intervalada", kind: "cardio", minutes: "35 min",
     notice: "Cardio. Corrida intervalada.", steps: [
       { title: "Caminhada leve", time: "5 min", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
       { title: "Intervalos", time: "22 min", detail: [
@@ -52,7 +52,7 @@ const WORKOUTS = {
       ] },
       { title: "Caminhada para desacelerar", time: "5 a 10 min", detail: [v("5 a 10 minutos em ritmo moderado", WALK_VIDEO)] },
     ] },
-  C: { name: "Caminhada forte", kind: "cardio", home: 3, minutes: "40 min",
+  C: { name: "Caminhada forte", kind: "cardio", minutes: "40 min",
     notice: "Cardio. 40 minutos de caminhada forte.", steps: [
       { title: "Caminhada leve", time: "5 min", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
       { title: "Caminhada forte", time: "30 min", detail: [
@@ -61,7 +61,7 @@ const WORKOUTS = {
       ], timer: { label: "Cronômetro de 30 minutos", seconds: 1800 } },
       { title: "Caminhada para desacelerar", time: "5 min", detail: ["5 minutos em ritmo leve"] },
     ] },
-  D: { name: "Força pernas e braços", kind: "forca", home: 5, minutes: "30 min",
+  D: { name: "Força pernas e braços", kind: "forca", minutes: "30 min",
     notice: "Força. Pernas, braços e prancha lateral.", steps: [
       { ...WARMUP, time: "5 min" },
       { title: "Pernas", time: "10 min", detail: [
@@ -78,39 +78,37 @@ const WORKOUTS = {
         v("2 vezes 20 segundos de cada lado", "A0RGKVDnUok"),
       ] },
     ] },
-  E: { name: "Caminhada longa", kind: "cardio", home: 6, minutes: "45 min",
+  E: { name: "Caminhada longa", kind: "cardio", minutes: "45 min",
     notice: "Cardio. 45 minutos de caminhada.", steps: [
       { title: "Caminhada longa", time: "45 min", detail: [
         v("45 minutos em ritmo confortável", WALK_VIDEO),
         "Dá para conversar. Se sobrar fôlego, acelera nos últimos 10 minutos",
       ], timer: { label: "Cronômetro de 45 minutos", seconds: 2700 } },
     ] },
+  // Treinos em PDF que o personal escreve para fazer em casa. A data fica em FIXED, no plan.js.
+  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", minutes: "20 min", source: "PDF do personal",
+    notice: "Força. Glúteo, isometria e mini workout.", steps: [
+      { title: "Glúteo e panturrilha", time: "12 min", detail: [
+        "4 séries, alternando os dois exercícios",
+        v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
+        v("40 panturrilhas em pé, subindo na ponta do pé e voltando", "fymX9oQ8IRM"),
+      ], timer: REST },
+      { title: "Isometria", time: "3 min", detail: [
+        v("Prancha lateral com o cotovelo no chão, 20 segundos de cada lado", "A0RGKVDnUok"),
+        v("Agachamento fundo parado, 3 vezes de 20 segundos", "9SykC08Be-I"),
+      ] },
+      { title: "Mini workout", time: "6 min", detail: [
+        "6 minutos sem parar, repetindo o circuito",
+        v("20 polichinelos", "l-60Ky-FJf4"),
+        v("10 passadas para trás", "c8cQBUxHrt8"),
+        v("10 abdominais simples", "w08qG9nQZ_Q"),
+      ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
+    ] },
 };
 
 const PERSONAL = { name: "Treino com o personal", steps: [
-  { title: "Treino com o personal", detail: ["Segue o que ele passar"] },
+  { title: "Treino com o personal", detail: ["No box, com ele. Segue o que ele passar."] },
 ] };
-// Treinos que o personal manda em PDF, pela data em que devem ser feitos.
-// Num dia de personal com treino aqui, o app mostra ele no lugar do aviso genérico.
-const PERSONAL_SESSIONS = {
-  "2026-12-11": { name: "Treino do personal", minutes: "20 min", steps: [
-    { title: "Glúteo e panturrilha", time: "12 min", detail: [
-      "4 séries, alternando os dois exercícios",
-      v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
-      v("40 panturrilhas em pé, subindo na ponta do pé e voltando", "fymX9oQ8IRM"),
-    ], timer: REST },
-    { title: "Isometria", time: "3 min", detail: [
-      v("Prancha lateral com o cotovelo no chão, 20 segundos de cada lado", "A0RGKVDnUok"),
-      v("Agachamento fundo parado, 3 vezes de 20 segundos", "9SykC08Be-I"),
-    ] },
-    { title: "Mini workout", time: "6 min", detail: [
-      "6 minutos sem parar, repetindo o circuito",
-      v("20 polichinelos", "l-60Ky-FJf4"),
-      v("10 passadas para trás", "c8cQBUxHrt8"),
-      v("10 abdominais simples", "w08qG9nQZ_Q"),
-    ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
-  ] },
-};
 
 
 // ---------- datas ----------
@@ -199,8 +197,8 @@ function entryFor(date) {
 function contentFor(entry) {
   if (entry.before) return { key: null, name: "Antes de começar", steps: [] };
   if (entry.extra) return { key: `x:${entry.date}`, ...PERSONAL };
-  const { id, k, planned } = entry.item;
-  if (id === "P") return { key: `q:${k}`, ...(PERSONAL_SESSIONS[planned] || PERSONAL) };
+  const { id, k } = entry.item;
+  if (id === "P") return { key: `q:${k}`, ...PERSONAL };
   return { key: `q:${k}`, ...WORKOUTS[id] };
 }
 
@@ -380,7 +378,7 @@ function detailItem(d) {
 function summaryFor(entry, content) {
   if (entry.before) return "Antes de começar a usar o app.";
   const time = content.minutes ? `, ${content.minutes}` : "";
-  let text = `${content.name}${time}.`;
+  let text = `${content.name}${time}.${content.source ? ` ${content.source}.` : ""}`;
   if (!entry.extra && entry.item.planned !== entry.date && state().swaps[entry.item.k] === undefined) {
     text += entry.item.planned < entry.date
       ? ` Ficou de ${entry.item.planned < weekStart() ? "antes desta semana" : dayName(entry.item.planned).toLowerCase()}.`
