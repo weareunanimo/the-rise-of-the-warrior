@@ -30,6 +30,7 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html { -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
@@ -320,7 +321,7 @@
     <nav aria-label="Dias da semana">
       <ul class="days" id="days"></ul>
     </nav>
-    <p class="legend"><span>Borda tracejada é dia de personal.</span></p>
+    <p class="legend"><span>Borda tracejada é dia de treino no box.</span></p>
 
     <section aria-live="polite">
       <header class="day-head">
@@ -340,6 +341,6 @@
       <a class="demo-link" id="demo-link" href="?demo=1" hidden>Abrir modo demo</a>
     </section>
   </main>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=11"></script>
 </body>
 </html>

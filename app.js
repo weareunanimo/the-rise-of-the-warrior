@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=11";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -85,8 +85,8 @@ const WORKOUTS = {
         "Dá para conversar. Se sobrar fôlego, acelera nos últimos 10 minutos",
       ], timer: { label: "Cronômetro de 45 minutos", seconds: 2700 } },
     ] },
-  // Treinos em PDF que o personal escreve para fazer em casa. A data fica em FIXED, no plan.js.
-  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", minutes: "20 min", source: "PDF do personal",
+  // Treinos de casa com data marcada. A data fica em FIXED, no plan.js.
+  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", minutes: "20 min",
     notice: "Força. Glúteo, isometria e mini workout.", steps: [
       { title: "Glúteo e panturrilha", time: "12 min", detail: [
         "4 séries, alternando os dois exercícios",
@@ -106,8 +106,8 @@ const WORKOUTS = {
     ] },
 };
 
-const PERSONAL = { name: "Treino com o personal", steps: [
-  { title: "Treino com o personal", detail: ["No box, com ele. Segue o que ele passar."] },
+const PERSONAL = { name: "Treino no box", steps: [
+  { title: "Treino no box", detail: ["Com o personal, no box de CrossFit."] },
 ] };
 
 
@@ -288,7 +288,7 @@ function renderDays(entries) {
     const isToday = entry.date === today();
     const personal = isPersonal(entry);
     const cls = [isToday ? "is-today" : "", entry.done ? "is-complete" : "", personal ? "is-personal" : ""].join(" ").trim();
-    const label = `${name}${isToday ? ", hoje" : ""}${personal ? ", personal" : ""}${entry.done ? ", feito" : ""}`;
+    const label = `${name}${isToday ? ", hoje" : ""}${personal ? ", treino no box" : ""}${entry.done ? ", feito" : ""}`;
     list.append(el("li", {}, el("button", {
       class: cls,
       type: "button",
@@ -378,7 +378,8 @@ function detailItem(d) {
 function summaryFor(entry, content) {
   if (entry.before) return "Antes de começar a usar o app.";
   const time = content.minutes ? `, ${content.minutes}` : "";
-  let text = `${content.name}${time}.${content.source ? ` ${content.source}.` : ""}`;
+  const box = entry.extra || entry.item.id === "P";
+  let text = box ? "Treino no box, com o personal." : `Em casa. ${content.name}${time}.`;
   if (!entry.extra && entry.item.planned !== entry.date && state().swaps[entry.item.k] === undefined) {
     text += entry.item.planned < entry.date
       ? ` Ficou de ${entry.item.planned < weekStart() ? "antes desta semana" : dayName(entry.item.planned).toLowerCase()}.`
@@ -407,25 +408,25 @@ function controlsFor(entry) {
 
   if (entry.extra || ov === "personal") {
     box.append(el("button", {
-      class: "btn btn-quiet", type: "button", text: "Desfazer, sem personal neste dia",
+      class: "btn btn-quiet", type: "button", text: "Desfazer, não treinei no box",
       onclick: () => apply(() => setOverride(entry.date, null)),
     }));
   } else if (entry.item.id === "P") {
     box.append(el("button", {
       class: "btn btn-quiet", type: "button",
-      text: isToday ? "Hoje não teve personal" : "Não vai ter personal neste dia",
+      text: isToday ? "Hoje não fui ao box" : "Neste dia não vou ao box",
       onclick: () => apply(() => setOverride(entry.date, "skip")),
     }));
   } else {
     if (ov === "skip") {
       box.append(el("button", {
-        class: "btn btn-quiet", type: "button", text: "Desfazer, o personal volta para este dia",
+        class: "btn btn-quiet", type: "button", text: "Desfazer, o box volta para este dia",
         onclick: () => apply(() => setOverride(entry.date, null)),
       }));
     } else {
       box.append(el("button", {
         class: "btn btn-quiet", type: "button",
-        text: isToday ? "Treinei com o personal hoje" : "Vou treinar com o personal neste dia",
+        text: isToday ? "Hoje treinei no box" : "Neste dia vou treinar no box",
         onclick: () => apply(() => setOverride(entry.date, "personal")),
       }));
     }
@@ -655,7 +656,7 @@ async function renderReminders() {
   if (sub && Notification.permission === "granted") {
     post({ subscription: sub.toJSON(), schedule: state() }).catch(() => {});
     box.append(
-      el("p", { text: "Ativos. Às 7h, com o treino do dia. Se um treino ficou para trás, o aviso traz ele. Personal presencial fica sem aviso." }),
+      el("p", { text: "Ativos. Às 7h, com o treino do dia. Se um treino ficou para trás, o aviso traz ele. Dia de box fica sem aviso." }),
       el("button", {
         class: "btn btn-quiet", type: "button", text: "Enviar notificação de teste",
         onclick: async () => {
@@ -731,7 +732,7 @@ function simulateNotice() {
   box.replaceChildren();
   const text = noticeFor(state(), today());
   if (!text) {
-    box.append(el("p", { class: "flash", text: "Hoje às 7h não chega notificação, porque é dia de personal presencial." }));
+    box.append(el("p", { class: "flash", text: "Hoje às 7h não chega notificação, porque é dia de treino no box." }));
     return;
   }
   box.append(el("button", {

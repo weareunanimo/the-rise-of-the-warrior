@@ -14,23 +14,23 @@
 //   completed: { "AAAA-MM-DD": k } posição da fila concluída naquele dia
 // }
 
-// Ordem base por dia da semana (0 = segunda). P = treino com o personal, no box.
+// Ordem base por dia da semana (0 = segunda). P = treino com o personal, no box. O resto é treino de casa.
 export const TEMPLATE = ["A", "B", "P", "C", "P", "D", "E"];
 
-// Treinos de casa com data marcada (os PDFs que o personal escreve).
+// Treinos de casa com data marcada.
 // Ocupam a posição da fila prevista para aquela data, no lugar do treino da ordem base.
 export const FIXED = {
   "2026-12-11": "T1",
 };
 
 export const META = {
-  A: { name: "Força pernas e glúteo", kind: "forca", notice: "Força. Pernas, glúteo e prancha." },
-  B: { name: "Corrida intervalada", kind: "cardio", notice: "Cardio. Corrida intervalada." },
-  C: { name: "Caminhada forte", kind: "cardio", notice: "Cardio. 40 minutos de caminhada forte." },
-  D: { name: "Força pernas e braços", kind: "forca", notice: "Força. Pernas, braços e prancha lateral." },
-  E: { name: "Caminhada longa", kind: "cardio", notice: "Cardio. 45 minutos de caminhada." },
-  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", notice: "Força. Glúteo, isometria e mini workout, do PDF do personal." },
-  P: { name: "Treino com o personal", kind: "personal", notice: null },
+  A: { name: "Força pernas e glúteo", kind: "forca", notice: "Em casa. Força, pernas, glúteo e prancha." },
+  B: { name: "Corrida intervalada", kind: "cardio", notice: "Em casa. Cardio, corrida intervalada." },
+  C: { name: "Caminhada forte", kind: "cardio", notice: "Em casa. Cardio, 40 minutos de caminhada forte." },
+  D: { name: "Força pernas e braços", kind: "forca", notice: "Em casa. Força, pernas, braços e prancha lateral." },
+  E: { name: "Caminhada longa", kind: "cardio", notice: "Em casa. Cardio, 45 minutos de caminhada." },
+  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", notice: "Em casa. Força, glúteo, isometria e mini workout." },
+  P: { name: "Treino no box", kind: "personal", notice: null },
 };
 
 export const DAY_NAMES = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];

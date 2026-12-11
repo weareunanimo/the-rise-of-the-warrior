@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "warrior-v10";
+const CACHE = "warrior-v11";
 const SHELL = ["./", "index.html", "app.js", "plan.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (event) => {
   // arquivos do app: rede primeiro, cache se estiver sem internet
   if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" }) // sempre confere se há versão nova, sem usar o cache do navegador
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
