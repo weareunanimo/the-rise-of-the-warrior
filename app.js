@@ -92,6 +92,28 @@ const KIND_LABEL = { forca: "força", cardio: "cardio" };
 const PERSONAL = { name: "Treino com o personal", steps: [
   { title: "Treino com o personal", detail: ["Segue o que ele passar"] },
 ] };
+// Treinos que o personal manda em PDF, pela data em que devem ser feitos.
+// Num dia de personal com treino aqui, o app mostra ele no lugar do aviso genérico.
+const PERSONAL_SESSIONS = {
+  "2026-12-11": { name: "Treino do personal", minutes: "20 min", steps: [
+    { title: "Glúteo e panturrilha", time: "12 min", detail: [
+      "4 séries, alternando os dois exercícios",
+      v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
+      v("40 panturrilhas em pé, subindo na ponta do pé e voltando", "fymX9oQ8IRM"),
+    ], timer: REST },
+    { title: "Isometria", time: "3 min", detail: [
+      v("Prancha lateral com o cotovelo no chão, 20 segundos de cada lado", "A0RGKVDnUok"),
+      v("Agachamento fundo parado, 3 vezes de 20 segundos", "9SykC08Be-I"),
+    ] },
+    { title: "Mini workout", time: "6 min", detail: [
+      "6 minutos sem parar, repetindo o circuito",
+      v("20 polichinelos", "l-60Ky-FJf4"),
+      v("10 passadas para trás", "c8cQBUxHrt8"),
+      v("10 abdominais simples", "w08qG9nQZ_Q"),
+    ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
+  ] },
+};
+
 const FREE = { name: "Dia livre", steps: [
   { title: "Dia livre", detail: ["Nada previsto. Se quiser, uma caminhada leve de 30 minutos."] },
 ] };
@@ -190,8 +212,8 @@ function weekPlan(ov = overrides(), order = weekOrder()) {
   return { days, leftover: queue };
 }
 
-function dayContent(entry) {
-  if (entry.type === "personal") return { id: "P", ...PERSONAL };
+function dayContent(entry, i) {
+  if (entry.type === "personal") return { id: "P", ...(PERSONAL_SESSIONS[dateOf(i)] || PERSONAL) };
   if (entry.type === "free") return { id: "F", ...FREE };
   return { id: entry.workout, ...WORKOUTS[entry.workout] };
 }
@@ -261,7 +283,7 @@ function renderDays(plan) {
   const list = $("days");
   list.replaceChildren();
   DAYS.forEach((day, i) => {
-    const content = dayContent(plan.days[i]);
+    const content = dayContent(plan.days[i], i);
     const complete = readDone(i, content.id).length === content.steps.length;
     const personal = plan.days[i].type === "personal";
     const cls = [
@@ -361,7 +383,10 @@ function detailItem(d) {
 }
 
 function summaryFor(i, entry) {
-  if (entry.type === "personal") return "Dia de treino com o personal.";
+  if (entry.type === "personal") {
+    const session = PERSONAL_SESSIONS[dateOf(i)];
+    return session ? `${session.name}, ${session.minutes}.` : "Dia de treino com o personal.";
+  }
   if (entry.type === "free") return "Dia livre.";
   const w = WORKOUTS[entry.workout];
   const moved = w.home !== i ? ` Era o treino de ${DAYS[w.home].name.toLowerCase()}.` : "";
@@ -438,7 +463,7 @@ function renderSteps() {
   stopTimer();
   const plan = weekPlan();
   const entry = plan.days[selected];
-  const content = dayContent(entry);
+  const content = dayContent(entry, selected);
   const done = readDone(selected, content.id);
   const current = content.steps.findIndex((_, i) => !done.includes(i));
 
