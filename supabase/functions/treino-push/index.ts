@@ -8,10 +8,10 @@ const APP_URL = "https://weareunanimo.github.io/the-rise-of-the-warrior/";
 // Mesma fila do app: 5 treinos de casa que ocupam os dias sem personal.
 // A ordem pode mudar na semana quando você troca o treino de um dia.
 const WORKOUTS: Record<string, string> = {
-  A: "Força. Pernas, glúteo e core.",
+  A: "Força. Pernas, glúteo e prancha.",
   B: "Cardio. Corrida intervalada.",
   C: "Cardio. 40 minutos de caminhada forte.",
-  D: "Força. Corpo todo e 6 minutos de HIIT.",
+  D: "Força. Pernas, braços e prancha lateral.",
   E: "Cardio. 45 minutos de caminhada.",
 };
 const ORDER = ["A", "B", "C", "D", "E"];

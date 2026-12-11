@@ -24,80 +24,63 @@ const WALK_VIDEO = "DoPDU149KvU";
 // Os 5 treinos de casa, na ordem da semana. Eles ocupam os dias sem personal.
 // kind separa força, core e HIIT de caminhada e corrida. Nunca os dois no mesmo treino.
 const WORKOUTS = {
-  A: { name: "Força pernas e core", kind: "forca", home: 0, minutes: "35 a 40 min",
-    notice: "Força. Pernas, glúteo e core.", steps: [
-      WARMUP,
-      { title: "Pernas e panturrilha", detail: [
-        "4 rounds",
-        v("20 agachamentos levantando do sofá", "-XhTQV3P2G4"),
-        v("20 plank up and down", "6iWGwv0TccI"),
-        v("20 subidas na ponta do pé", "fymX9oQ8IRM"),
+  A: { name: "Força pernas e glúteo", kind: "forca", home: 0, minutes: "30 min",
+    notice: "Força. Pernas, glúteo e prancha.", steps: [
+      { ...WARMUP, time: "5 min" },
+      { title: "Pernas", time: "8 min", detail: [
+        "3 rounds, com 1 minuto de descanso entre eles",
+        v("15 agachamentos levantando do sofá", "-XhTQV3P2G4"),
+        v("15 subidas na ponta do pé", "fymX9oQ8IRM"),
       ], timer: REST },
-      { title: "Glúteo e abdômen", detail: [
-        "4 rounds",
+      { title: "Glúteo", time: "8 min", detail: [
+        "3 rounds, com 1 minuto de descanso entre eles",
+        v("12 elevações pélvicas", "FsJDM2QjKeM"),
         v("20 heel touch", "d7QL4P3cVAo"),
-        v("10 elevações pélvicas", "FsJDM2QjKeM"),
       ], timer: REST },
-      { title: "Core", detail: [
-        v("60 abdominais sit-up com travesseiro na lombar, no seu ritmo", "NKb7inQj3m0"),
-        v("2 minutos de prancha no total, pode dividir em partes", "O2iNl4-nftQ"),
-        v("10 perdigueiros para cada lado", "p6czwaejDY8"),
+      { title: "Prancha", time: "3 min", detail: [
+        v("3 vezes 30 segundos, com 30 segundos de descanso", "O2iNl4-nftQ"),
       ] },
     ] },
   B: { name: "Corrida intervalada", kind: "cardio", home: 1, minutes: "35 min",
     notice: "Cardio. Corrida intervalada.", steps: [
-      { title: "Caminhada leve", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
-      { title: "Intervalos", detail: [
+      { title: "Caminhada leve", time: "5 min", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
+      { title: "Intervalos", time: "22 min", detail: [
         "3 vezes, corre 1 minuto e caminha 3",
         "2 vezes, corre 1 minuto e caminha 2",
         "2 vezes, corre 1 minuto e caminha 1",
         v("Corrida num ritmo que você aguenta por 1 minuto", "PwQ8mX_OdEM"),
       ] },
-      { title: "Caminhada para desacelerar", detail: [v("5 a 10 minutos em ritmo moderado", WALK_VIDEO)] },
+      { title: "Caminhada para desacelerar", time: "5 a 10 min", detail: [v("5 a 10 minutos em ritmo moderado", WALK_VIDEO)] },
     ] },
   C: { name: "Caminhada forte", kind: "cardio", home: 3, minutes: "40 min",
     notice: "Cardio. 40 minutos de caminhada forte.", steps: [
-      { title: "Caminhada leve", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
-      { title: "Caminhada forte", detail: [
+      { title: "Caminhada leve", time: "5 min", detail: [v("5 minutos para aquecer", WALK_VIDEO)], timer: { label: "Cronômetro de 5 minutos", seconds: 300 } },
+      { title: "Caminhada forte", time: "30 min", detail: [
         v("30 minutos, quase um trote", WALK_VIDEO),
         "Falar dá, mas com dificuldade. Pequenas pausas de caminhada leve quando precisar",
       ], timer: { label: "Cronômetro de 30 minutos", seconds: 1800 } },
-      { title: "Caminhada para desacelerar", detail: ["5 minutos em ritmo leve"] },
+      { title: "Caminhada para desacelerar", time: "5 min", detail: ["5 minutos em ritmo leve"] },
     ] },
-  D: { name: "Força corpo todo e HIIT", kind: "forca", home: 5, minutes: "40 a 45 min",
-    notice: "Força. Corpo todo e 6 minutos de HIIT.", steps: [
-      WARMUP,
-      { title: "Força", detail: [
-        "2 rounds",
-        v("30 sentar e levantar da cadeira", "Ow_BScDOP_o"),
-        v("20 abdominais sit-up", "NKb7inQj3m0"),
-        v("20 subidas no sofá", "aan-IIyLiKA"),
+  D: { name: "Força pernas e braços", kind: "forca", home: 5, minutes: "30 min",
+    notice: "Força. Pernas, braços e prancha lateral.", steps: [
+      { ...WARMUP, time: "5 min" },
+      { title: "Pernas", time: "10 min", detail: [
+        "3 rounds, com 1 minuto de descanso entre eles",
+        v("15 sentar e levantar da cadeira", "Ow_BScDOP_o"),
+        v("10 subidas no sofá para cada perna", "aan-IIyLiKA"),
       ], timer: REST },
-      { title: "Glúteo e panturrilha", detail: [
-        "4 rounds, alternando os dois",
-        v("8 elevações pélvicas com uma perna no sofá, para cada perna", "sCskYelUmTU"),
-        v("40 panturrilhas em pé", "fymX9oQ8IRM"),
-      ], timer: REST },
-      { title: "Braços e costas", detail: [
-        "3 rounds",
-        v("10 flexões com as mãos no sofá", "5mKAQdphXJs"),
+      { title: "Braços", time: "7 min", detail: [
+        "3 rounds, com 1 minuto de descanso entre eles",
+        v("8 a 10 flexões com as mãos no sofá", "5mKAQdphXJs"),
         v("10 mergulhos de tríceps no sofá", "gAvstToO_hg"),
-        v("12 superman", "jQbyjhC0HjY"),
       ], timer: REST },
-      { title: "Isometria", detail: [
-        v("20 segundos de prancha lateral para cada lado", "A0RGKVDnUok"),
-        v("3 vezes 20 segundos de agachamento parado, bem fundo", "9SykC08Be-I"),
+      { title: "Prancha lateral", time: "3 min", detail: [
+        v("2 vezes 20 segundos de cada lado", "A0RGKVDnUok"),
       ] },
-      { title: "HIIT", detail: [
-        "6 minutos sem parar, repetindo",
-        v("20 polichinelos", "l-60Ky-FJf4"),
-        v("10 passadas para trás", "c8cQBUxHrt8"),
-        v("10 abdominais", "w08qG9nQZ_Q"),
-      ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
     ] },
   E: { name: "Caminhada longa", kind: "cardio", home: 6, minutes: "45 min",
     notice: "Cardio. 45 minutos de caminhada.", steps: [
-      { title: "Caminhada longa", detail: [
+      { title: "Caminhada longa", time: "45 min", detail: [
         v("45 minutos em ritmo confortável", WALK_VIDEO),
         "Dá para conversar. Se sobrar fôlego, acelera nos últimos 10 minutos",
       ], timer: { label: "Cronômetro de 45 minutos", seconds: 2700 } },
@@ -493,6 +476,7 @@ function renderSteps() {
       el("span", { class: "n", text: String(i + 1), "aria-hidden": "true" }),
       el("div", {}, [
         title,
+        step.time && !isDone ? el("p", { class: "step-time", text: `cerca de ${step.time}` }) : null,
         el("ul", { class: "detail" }, step.detail.map(detailItem)),
       ]),
     ];
