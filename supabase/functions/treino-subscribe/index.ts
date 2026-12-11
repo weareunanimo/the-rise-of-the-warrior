@@ -50,14 +50,18 @@ function validEndpoint(endpoint: unknown): endpoint is string {
   }
 }
 
-// schedule = { week: "AAAA-MM-DD" (segunda), overrides: { "0": "personal" | "home", ... } }
+// schedule = { week: "AAAA-MM-DD" (segunda), overrides: { "0": "personal" | "home", ... }, order: ["A".."E"] }
 function cleanSchedule(raw: any) {
   if (!raw || typeof raw.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.week)) return null;
   const overrides: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.overrides ?? {})) {
     if (/^[0-6]$/.test(k) && (v === "personal" || v === "home")) overrides[k] = v;
   }
-  return { week: raw.week, overrides };
+  const ids = ["A", "B", "C", "D", "E"];
+  const order = Array.isArray(raw.order) && raw.order.length === 5 && ids.every((id) => raw.order.includes(id))
+    ? raw.order.map(String)
+    : ids;
+  return { week: raw.week, overrides, order };
 }
 
 Deno.serve(async (req) => {

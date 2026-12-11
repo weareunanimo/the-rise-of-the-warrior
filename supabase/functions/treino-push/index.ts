@@ -6,6 +6,7 @@ import { sendPush, type VapidKeys } from "./webpush.ts";
 const APP_URL = "https://weareunanimo.github.io/the-rise-of-the-warrior/";
 
 // Mesma fila do app: 5 treinos de casa que ocupam os dias sem personal.
+// A ordem pode mudar na semana quando você troca o treino de um dia.
 const WORKOUTS: Record<string, string> = {
   A: "Pernas, abdômen e corrida intervalada.",
   B: "Glúteo, prancha e caminhada forte.",
@@ -32,8 +33,8 @@ function brazilToday() {
   return { index, monday };
 }
 
-function planFor(overrides: Record<string, string>) {
-  const queue = [...ORDER];
+function planFor(overrides: Record<string, string>, order: string[]) {
+  const queue = [...order];
   return DAY_KEYS.map((_, i) => {
     const type = overrides[String(i)] ?? (DEFAULT_PERSONAL.includes(i) ? "personal" : "home");
     if (type === "personal") return null;
@@ -64,8 +65,12 @@ Deno.serve(async (req) => {
   const { data: subs } = await db.from("treino_push_subscriptions").select("endpoint, p256dh, auth, schedule");
   const results = [];
   for (const sub of subs ?? []) {
-    const overrides = sub.schedule?.week === today.monday ? (sub.schedule.overrides ?? {}) : {};
-    const workout = planFor(overrides)[dayIndex];
+    const thisWeek = sub.schedule?.week === today.monday;
+    const overrides = thisWeek ? (sub.schedule.overrides ?? {}) : {};
+    const order = thisWeek && Array.isArray(sub.schedule.order) && sub.schedule.order.length === ORDER.length
+      ? sub.schedule.order
+      : ORDER;
+    const workout = planFor(overrides, order)[dayIndex];
     if (!workout) {
       results.push({ skipped: "personal_or_free" });
       continue;

@@ -188,6 +188,13 @@ function remove(key) {
 
 const overrides = () => read(`week:${weekStart()}`, {});
 
+// Ordem da fila nesta semana. Muda quando você troca o treino de um dia por outro.
+function weekOrder() {
+  const o = read(`order:${weekStart()}`, null);
+  const valid = Array.isArray(o) && o.length === ORDER.length && ORDER.every((id) => o.includes(id));
+  return valid ? o : [...ORDER];
+}
+
 // ---------- plano da semana ----------
 
 function defaultType(i) {
@@ -199,8 +206,8 @@ function dayType(i, ov = overrides()) {
 }
 
 // Distribui a fila de treinos de casa pelos dias sem personal.
-function weekPlan(ov = overrides()) {
-  const queue = [...ORDER];
+function weekPlan(ov = overrides(), order = weekOrder()) {
+  const queue = [...order];
   const days = DAYS.map((_, i) => {
     if (dayType(i, ov) === "personal") return { type: "personal" };
     const w = queue.shift();
@@ -220,6 +227,16 @@ function setDayType(i, type) {
   if (type === defaultType(i)) delete ov[i];
   else ov[i] = type;
   write(`week:${weekStart()}`, ov);
+  syncSchedule();
+}
+
+// Troca dois treinos de lugar na fila da semana.
+function swapWorkouts(a, b) {
+  const order = weekOrder();
+  const ia = order.indexOf(a);
+  const ib = order.indexOf(b);
+  [order[ia], order[ib]] = [order[ib], order[ia]];
+  write(`order:${weekStart()}`, order);
   syncSchedule();
 }
 
@@ -249,6 +266,8 @@ const writeDone = (i, id, done) => write(doneKey(i, id), done);
 let selected = todayIndex();
 let timer = null;
 let flash = "";
+let expanded = new Set(); // etapas abertas para olhar antes da hora
+let picking = false; // lista de troca de treino aberta
 
 const $ = (id) => document.getElementById(id);
 
@@ -382,6 +401,7 @@ function changeControl(i, entry) {
   const box = el("div", { class: "swap" });
 
   const apply = (type) => {
+    picking = false;
     const before = weekPlan();
     setDayType(i, type);
     const after = weekPlan();
@@ -405,8 +425,60 @@ function changeControl(i, entry) {
       onclick: () => apply("personal"),
     }));
   }
+  if (entry.type === "home") box.append(...swapControl(i, entry));
   if (flash) box.append(el("p", { class: "flash", role: "status", text: flash }));
   return box;
+}
+
+function swapControl(i, entry) {
+  if (!picking) {
+    return [el("button", {
+      class: "btn btn-quiet",
+      type: "button",
+      text: "Trocar treino",
+      onclick: () => {
+        picking = true;
+        renderSteps();
+      },
+    })];
+  }
+
+  const plan = weekPlan();
+  const options = [];
+  plan.days.forEach((d, j) => {
+    if (d.type === "home" && j !== i && j >= todayIndex()) {
+      options.push({ id: d.workout, where: j === todayIndex() ? "Previsto para hoje." : `Previsto para ${DAYS[j].name.toLowerCase()}.` });
+    }
+  });
+  plan.leftover.forEach((id) => options.push({ id, where: "Fora desta semana." }));
+
+  const list = el("div", { class: "picker", role: "group", "aria-label": "Escolha o treino para este dia" }, [
+    el("p", { class: "picker-title", text: `Trocar ${WORKOUTS[entry.workout].name} por` }),
+  ]);
+  if (!options.length) list.append(el("p", { class: "flash", text: "Não sobrou outro treino nesta semana para trocar." }));
+  options.forEach((o) => list.append(el("button", {
+    class: "pick",
+    type: "button",
+    onclick: () => {
+      const before = weekPlan();
+      swapWorkouts(entry.workout, o.id);
+      const after = weekPlan();
+      picking = false;
+      expanded = new Set();
+      flash = describeShift(before, after);
+      renderSteps();
+    },
+  }, [el("strong", { text: WORKOUTS[o.id].name }), el("span", { text: `${WORKOUTS[o.id].notice} ${o.where}` })])));
+  list.append(el("button", {
+    class: "btn btn-quiet",
+    type: "button",
+    text: "Cancelar",
+    onclick: () => {
+      picking = false;
+      renderSteps();
+    },
+  }));
+  return [list];
 }
 
 function renderSteps() {
@@ -434,10 +506,23 @@ function renderSteps() {
     const isCurrent = i === current;
     const state = isDone ? "is-done" : isCurrent ? "is-current" : "is-upcoming";
 
+    const open = !isCurrent && expanded.has(i);
+    const title = isCurrent
+      ? el("h3", { text: step.title })
+      : el("h3", {}, el("button", {
+        class: "step-toggle",
+        type: "button",
+        "aria-expanded": String(open),
+        onclick: () => {
+          if (expanded.has(i)) expanded.delete(i);
+          else expanded.add(i);
+          renderSteps();
+        },
+      }, step.title));
     const body = [
       el("span", { class: "n", text: String(i + 1), "aria-hidden": "true" }),
       el("div", {}, [
-        el("h3", { text: step.title }),
+        title,
         el("ul", { class: "detail" }, step.detail.map(detailItem)),
       ]),
     ];
@@ -457,7 +542,7 @@ function renderSteps() {
       body.push(el("button", { class: "undo", type: "button", text: "Desfazer", onclick: () => undo(content.id, i) }));
     }
 
-    list.append(el("li", { class: `step ${state}`, "aria-current": isCurrent ? "step" : null }, body));
+    list.append(el("li", { class: `step ${state}${open ? " is-open" : ""}`, "aria-current": isCurrent ? "step" : null }, body));
   });
 
   const fin = $("finished");
@@ -488,6 +573,8 @@ function undo(id, i) {
 function selectDay(i) {
   selected = i;
   flash = "";
+  picking = false;
+  expanded = new Set();
   renderSteps();
   const url = new URL(location.href);
   url.searchParams.set("dia", DAYS[i].key);
@@ -527,7 +614,7 @@ async function post(body) {
   return data;
 }
 
-const currentSchedule = () => ({ week: weekStart(), overrides: overrides() });
+const currentSchedule = () => ({ week: weekStart(), overrides: overrides(), order: weekOrder() });
 
 async function currentSubscription() {
   if (DEMO || !pushSupported()) return null;

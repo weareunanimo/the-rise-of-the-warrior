@@ -148,6 +148,8 @@
 
     .step.is-upcoming { opacity: 0.55; }
     .step.is-upcoming .detail { display: none; }
+    .step.is-upcoming.is-open { opacity: 0.9; }
+    .step.is-open .detail { display: block; }
 
     .step.is-current {
       background: var(--dusk);
@@ -167,6 +169,22 @@
     .step.is-done .n { color: var(--done); }
     .step.is-done h3 { font-weight: 500; color: var(--mist); text-decoration: line-through; text-decoration-color: var(--done); }
     .step.is-done .detail { display: none; }
+    .step.is-done.is-open .detail { display: block; }
+
+    .step-toggle {
+      all: unset;
+      box-sizing: border-box;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      width: 100%;
+      cursor: pointer;
+      min-height: 28px;
+    }
+    .step-toggle::after { content: "+"; font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 400; color: var(--bone); font-size: 26px; line-height: 0.8; }
+    .step-toggle[aria-expanded="true"]::after { content: "\2212"; }
+    .step-toggle:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 4px; }
 
     .actions { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 18px; }
     .btn {
@@ -229,6 +247,23 @@
     .swap { display: grid; gap: 8px; margin: -12px 0 26px; }
     .swap .btn { min-height: 46px; font-size: 16px; }
     .flash { margin: 0; font-size: 15px; color: var(--sun); }
+
+    .picker { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+    .picker-title { margin: 0 0 2px; font-weight: 700; }
+    .pick {
+      display: grid;
+      gap: 2px;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--dusk);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+    .pick strong { font-size: 17px; }
+    .pick span { color: var(--mist); }
 
     .demo-link {
       display: inline-block;
