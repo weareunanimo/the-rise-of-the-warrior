@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=11";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=12";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -432,24 +432,14 @@ function controlsFor(entry) {
     }
     const target = swapTarget(entry);
     if (target) {
-      const where = entryAfterSwapDate(target);
       box.append(el("button", {
-        class: "btn btn-quiet btn-swap", type: "button",
-        "aria-label": `Trocar por ${WORKOUTS[target.id].name}, ${where}`,
+        class: "btn btn-quiet", type: "button", text: "Trocar por outro treino",
         onclick: () => apply(() => doSwap(entry, target)),
-      }, [el("span", { text: `Trocar por ${WORKOUTS[target.id].name}` }), el("small", { text: where })]));
+      }));
     }
   }
   if (flash) box.append(el("p", { class: "flash", role: "status", text: flash }));
   return box;
-}
-
-// Em que dia o treino alvo está previsto agora, para o texto do botão de troca.
-function entryAfterSwapDate(target) {
-  const st = state();
-  const days = walk(st, today(), addDays(today(), 21));
-  const e = days.find((x) => !x.extra && x.item && x.item.k === target.k && x.date >= today());
-  return e ? `que estava ${onDay(e.date)}` : "que vinha depois";
 }
 
 function renderSteps() {
