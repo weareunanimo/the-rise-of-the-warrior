@@ -1,7 +1,7 @@
 // Inscrição do iPhone para receber os lembretes de treino.
 // GET  devolve a chave pública VAPID (gera na primeira vez).
 // POST { subscription, schedule? } salva a inscrição. POST { action: "test", endpoint } manda um push de teste.
-// POST { action: "schedule", endpoint, schedule } guarda quais dias da semana viraram personal ou treino em casa.
+// POST { action: "schedule", endpoint, schedule } guarda a fila de treinos do app, para o lembrete das 7h.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { generateVapidKeys, sendPush, type VapidKeys } from "./webpush.ts";
 
@@ -50,18 +50,25 @@ function validEndpoint(endpoint: unknown): endpoint is string {
   }
 }
 
-// schedule = { week: "AAAA-MM-DD" (segunda), overrides: { "0": "personal" | "home", ... }, order: ["A".."E"] }
+// schedule = estado da fila do app (ver plan.js):
+// { start, swaps: { "k": "A".."E" }, overrides: { "AAAA-MM-DD": "personal" | "skip" }, completed: { "AAAA-MM-DD": k | "extra" } }
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 function cleanSchedule(raw: any) {
-  if (!raw || typeof raw.week !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.week)) return null;
+  if (!raw || typeof raw.start !== "string" || !ISO.test(raw.start)) return null;
+  const swaps: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw.swaps ?? {})) {
+    if (/^\d{1,5}$/.test(k) && typeof v === "string" && /^[A-E]$/.test(v)) swaps[k] = v;
+  }
   const overrides: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.overrides ?? {})) {
-    if (/^[0-6]$/.test(k) && (v === "personal" || v === "home")) overrides[k] = v;
+    if (ISO.test(k) && (v === "personal" || v === "skip")) overrides[k] = v;
   }
-  const ids = ["A", "B", "C", "D", "E"];
-  const order = Array.isArray(raw.order) && raw.order.length === 5 && ids.every((id) => raw.order.includes(id))
-    ? raw.order.map(String)
-    : ids;
-  return { week: raw.week, overrides, order };
+  const completed: Record<string, number | string> = {};
+  for (const [k, v] of Object.entries(raw.completed ?? {})) {
+    if (ISO.test(k) && ((Number.isInteger(v) && (v as number) >= 0) || v === "extra")) completed[k] = v as number | string;
+  }
+  if (Object.keys(swaps).length > 2000 || Object.keys(overrides).length > 2000 || Object.keys(completed).length > 4000) return null;
+  return { start: raw.start, swaps, overrides, completed };
 }
 
 Deno.serve(async (req) => {
@@ -94,7 +101,7 @@ Deno.serve(async (req) => {
       if (!sub) return json({ error: "not_subscribed" }, 404);
       const res = await sendPush(sub, {
         title: "the rise of the warrior",
-        body: "Lembretes ativados. Às 7h nos dias de treino em casa.",
+        body: "Lembretes ativados. Às 7h, com o treino do dia.",
         url: APP_URL,
       }, await getVapid(), APP_URL);
       return json({ ok: res.ok, status: res.status });

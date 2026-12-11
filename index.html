@@ -283,7 +283,7 @@
     }
     .demo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .demo-actions .btn { min-height: 46px; font-size: 15px; }
-    .demo-actions .btn:first-child { grid-column: 1 / -1; }
+    .demo-actions .btn:nth-child(3) { grid-column: 1 / -1; }
     .demo-exit { display: grid; place-items: center; text-decoration: none; }
 
     .fake-push {
@@ -320,7 +320,7 @@
     <nav aria-label="Dias da semana">
       <ul class="days" id="days"></ul>
     </nav>
-    <p class="legend"><span>Borda tracejada é dia de personal.</span><span id="leftover"></span></p>
+    <p class="legend"><span>Borda tracejada é dia de personal.</span></p>
 
     <section aria-live="polite">
       <header class="day-head">
@@ -340,6 +340,6 @@
       <a class="demo-link" id="demo-link" href="?demo=1" hidden>Abrir modo demo</a>
     </section>
   </main>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

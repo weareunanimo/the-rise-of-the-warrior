@@ -1,46 +1,17 @@
 // Chamada pelo pg_cron todo dia às 7h (horário de Brasília).
-// Monta a semana de cada aparelho (com os dias que viraram personal) e só avisa nos dias de treino em casa.
+// Usa a mesma lógica da fila do app (plan.js) para saber o treino do dia de cada aparelho,
+// incluindo treinos que ficaram de dias anteriores.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { sendPush, type VapidKeys } from "./webpush.ts";
+import { noticeFor, weekdayOf, DAY_KEYS } from "./plan.js";
 
 const APP_URL = "https://weareunanimo.github.io/the-rise-of-the-warrior/";
-
-// Mesma fila do app: 5 treinos de casa que ocupam os dias sem personal.
-// A ordem pode mudar na semana quando você troca o treino de um dia.
-const WORKOUTS: Record<string, string> = {
-  A: "Força. Pernas, glúteo e prancha.",
-  B: "Cardio. Corrida intervalada.",
-  C: "Cardio. 40 minutos de caminhada forte.",
-  D: "Força. Pernas, braços e prancha lateral.",
-  E: "Cardio. 45 minutos de caminhada.",
-};
-const ORDER = ["A", "B", "C", "D", "E"];
-const DEFAULT_PERSONAL = [2, 4]; // quarta e sexta
-const DAY_KEYS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
-const DAY_NAMES = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
 
-// Hoje em Brasília: índice (0 = segunda) e a data da segunda da semana.
-function brazilToday() {
-  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-  const [y, m, d] = ymd.split("-").map(Number);
-  const base = new Date(Date.UTC(y, m - 1, d));
-  const index = (base.getUTCDay() + 6) % 7;
-  const monday = new Date(base.getTime() - index * 86400000).toISOString().slice(0, 10);
-  return { index, monday };
-}
-
-function planFor(overrides: Record<string, string>, order: string[]) {
-  const queue = [...order];
-  return DAY_KEYS.map((_, i) => {
-    const type = overrides[String(i)] ?? (DEFAULT_PERSONAL.includes(i) ? "personal" : "home");
-    if (type === "personal") return null;
-    return queue.shift() ?? null;
-  });
-}
+const brazilToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
 Deno.serve(async (req) => {
   const { data: cfg } = await db.from("treino_config").select("key, value");
@@ -54,32 +25,28 @@ Deno.serve(async (req) => {
   }
   const keys: VapidKeys = { publicKey: map.vapid_public, privateJwk: JSON.parse(map.vapid_private_jwk) };
 
-  const today = brazilToday();
-  let dayIndex = today.index;
+  let today = brazilToday();
   try {
     const body = await req.json();
-    const forced = DAY_KEYS.indexOf(body?.dia); // para teste manual
-    if (forced >= 0) dayIndex = forced;
+    if (typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)) today = body.date; // teste manual
   } catch { /* corpo vazio */ }
 
   const { data: subs } = await db.from("treino_push_subscriptions").select("endpoint, p256dh, auth, schedule");
   const results = [];
   for (const sub of subs ?? []) {
-    const thisWeek = sub.schedule?.week === today.monday;
-    const overrides = thisWeek ? (sub.schedule.overrides ?? {}) : {};
-    const order = thisWeek && Array.isArray(sub.schedule.order) && sub.schedule.order.length === ORDER.length
-      ? sub.schedule.order
-      : ORDER;
-    const workout = planFor(overrides, order)[dayIndex];
-    if (!workout) {
-      results.push({ skipped: "personal_or_free" });
+    const st = sub.schedule;
+    const text = st?.start && st.start <= today
+      ? noticeFor(st, today)
+      : "Hora do treino. Abra o app para ver o de hoje.";
+    if (!text) {
+      results.push({ skipped: "personal_presencial" });
       continue;
     }
     try {
       const res = await sendPush(sub, {
         title: "the rise of the warrior",
-        body: `${DAY_NAMES[dayIndex]}. ${WORKOUTS[workout]}`,
-        url: `${APP_URL}?dia=${DAY_KEYS[dayIndex]}`,
+        body: text,
+        url: `${APP_URL}?dia=${DAY_KEYS[weekdayOf(today)]}`,
       }, keys, APP_URL);
       const errText = res.ok ? undefined : (await res.text()).slice(0, 200);
       const invalid = res.status === 404 || res.status === 410 ||
@@ -89,10 +56,10 @@ Deno.serve(async (req) => {
       } else if (res.ok) {
         await db.from("treino_push_subscriptions").update({ last_sent_at: new Date().toISOString() }).eq("endpoint", sub.endpoint);
       }
-      results.push({ workout, status: res.status, body: errText, removed: invalid || undefined });
+      results.push({ text, status: res.status, body: errText, removed: invalid || undefined });
     } catch (e) {
       results.push({ error: String(e) });
     }
   }
-  return Response.json({ day: DAY_KEYS[dayIndex], week: today.monday, results });
+  return Response.json({ today, results });
 });
