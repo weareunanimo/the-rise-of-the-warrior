@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=12";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=13";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -376,7 +376,7 @@ function detailItem(d) {
 }
 
 function summaryFor(entry, content) {
-  if (entry.before) return "Antes de começar a usar o app.";
+  if (entry.before) return "";
   const time = content.minutes ? `, ${content.minutes}` : "";
   const box = entry.extra || entry.item.id === "P";
   let text = box ? "Treino no box, com o personal." : `Em casa. ${content.name}${time}.`;
@@ -385,7 +385,7 @@ function summaryFor(entry, content) {
       ? ` Ficou de ${entry.item.planned < weekStart() ? "antes desta semana" : dayName(entry.item.planned).toLowerCase()}.`
       : ` Estava previsto para ${dayName(entry.item.planned).toLowerCase()}.`;
   }
-  if (entry.when === "past") text += entry.done ? " Feito." : " Não foi feito, passou para o dia seguinte.";
+  if (entry.when === "past") return entry.done ? `${text} Feito.` : "";
   if (entry.when === "future") text += " Previsto, se tudo seguir o plano.";
   return text;
 }
@@ -456,7 +456,7 @@ function renderSteps() {
   const count = content.steps.length
     ? ` ${done.length} de ${content.steps.length} ${content.steps.length === 1 ? "feita" : "feitas"}.`
     : "";
-  $("day-summary").textContent = `${shortDate(entry.date)}. ${summaryFor(entry, content)}${entry.when === "today" ? count : ""}`;
+  $("day-summary").textContent = `${shortDate(entry.date)}. ${summaryFor(entry, content)}${entry.when === "today" ? count : ""}`.trim();
   $("progress").style.width = content.steps.length ? `${(done.length / content.steps.length) * 100}%` : "0";
 
   const swap = $("swap");
@@ -467,7 +467,18 @@ function renderSteps() {
 
   const list = $("steps");
   list.replaceChildren();
-  content.steps.forEach((step, i) => {
+  const missed = entry.when === "past" && !entry.done && !entry.before;
+  if (missed || entry.before) {
+    list.append(el("li", { class: "step is-rest" }, [
+      el("div", {}, [
+        el("h3", { text: entry.before ? "Antes de começar" : "Não teve treino" }),
+        el("p", { class: "rest-note", text: entry.before
+          ? "O app começou a contar a partir do primeiro dia em que você abriu ele."
+          : `${content.name} passou para o dia seguinte.` }),
+      ]),
+    ]));
+  }
+  (missed || entry.before ? [] : content.steps).forEach((step, i) => {
     const isDone = done.includes(i);
     const isCurrent = i === current;
     const stepState = isDone ? "is-done" : isCurrent ? "is-current" : "is-upcoming";

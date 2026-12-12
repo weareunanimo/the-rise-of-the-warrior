@@ -135,6 +135,9 @@
     .step h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
     .step .detail { margin: 6px 0 0; padding: 0; list-style: none; color: var(--mist); }
     .step-time { margin: 2px 0 0; font-size: 14px; color: var(--mist); }
+    .step.is-rest { border-style: dashed; grid-template-columns: 1fr; }
+    .step.is-rest h3 { color: var(--bone); }
+    .rest-note { margin: 6px 0 0; color: var(--mist); }
     .step.is-current .step-time { color: var(--sun); font-size: 15px; }
     .step .detail li + li { margin-top: 4px; }
     .video {
@@ -341,6 +344,6 @@
       <a class="demo-link" id="demo-link" href="?demo=1" hidden>Abrir modo demo</a>
     </section>
   </main>
-  <script type="module" src="app.js?v=12"></script>
+  <script type="module" src="app.js?v=13"></script>
 </body>
 </html>
