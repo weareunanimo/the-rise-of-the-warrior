@@ -1,11 +1,13 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=15";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=16";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
 // ---------- modo demo ----------
 
 const DEMO = new URLSearchParams(location.search).has("demo");
-const PREFIX = DEMO ? "warrior-demo:" : "warrior:";
+// ?demo=coach: demonstração para mostrar o app, já com 5 dias de uso de exemplo.
+const COACH = new URLSearchParams(location.search).get("demo") === "coach";
+const PREFIX = COACH ? "warrior-coach:" : DEMO ? "warrior-demo:" : "warrior:";
 
 // ---------- treinos ----------
 
@@ -165,9 +167,29 @@ function write(key, value) {
 }
 
 // Estado da fila. Na primeira vez, a fila começa no dia em que o app foi aberto.
+// Dados de exemplo da demonstração: 3 dias feitos, 1 parcial e ontem sem treino.
+function seedCoach() {
+  const st = { start: addDays(realToday(), -5), swaps: {}, overrides: {}, completed: {} };
+  const plan = ["done", "done", "done", "partial", "miss"];
+  plan.forEach((action, i) => {
+    const d = addDays(st.start, i);
+    const entry = walk(st, d, d).find((e) => e.date === d);
+    const content = contentFor(entry);
+    if (action === "done") {
+      write(`prog:${d}:${content.key}`, content.steps.map((_, n) => n));
+      st.completed[d] = entry.item.k;
+    } else if (action === "partial") {
+      write(`prog:${d}:${content.key}`, content.steps.length > 2 ? [0, 1] : [0]);
+    }
+  });
+  write("state", st);
+  return st;
+}
+
 function state() {
   const s = read("state", null);
   if (s && typeof s.start === "string") return { swaps: {}, overrides: {}, completed: {}, ...s };
+  if (COACH) return seedCoach();
   const fresh = { start: realToday(), swaps: {}, overrides: {}, completed: {} };
   write("state", fresh);
   return fresh;
@@ -740,6 +762,10 @@ function renderDemoBar() {
   }
   bar.hidden = false;
   bar.replaceChildren();
+  if (COACH && bar.parentElement.lastElementChild !== bar) {
+    bar.parentElement.append(bar); // na demonstração, o painel fica no fim da tela
+    bar.classList.add("is-coach");
+  }
 
   const exit = new URL(location.href);
   exit.searchParams.delete("demo");
@@ -755,14 +781,16 @@ function renderDemoBar() {
   };
 
   bar.append(
-    el("p", { class: "demo-title", text: "Modo demo. Nada aqui mexe nos seus treinos de verdade." }),
+    el("p", { class: "demo-title", text: COACH
+      ? "Demonstração com 5 dias de uso de exemplo. Pode tocar em tudo, nada é salvo de verdade."
+      : "Modo demo. Nada aqui mexe nos seus treinos de verdade." }),
     el("p", { class: "demo-row", text: `Hoje no demo é ${dayName(today()).toLowerCase()}, ${shortDate(today())}.` }),
-    el("div", { class: "demo-actions" }, [
+    el("div", { class: COACH ? "demo-actions is-coach" : "demo-actions" }, [
       el("button", { class: "btn btn-quiet", type: "button", text: "Avançar um dia", onclick: () => moveDay(1) }),
-      el("button", { class: "btn btn-quiet", type: "button", text: "Voltar um dia", disabled: today() <= state().start ? "disabled" : null, onclick: () => moveDay(-1) }),
+      COACH ? null : el("button", { class: "btn btn-quiet", type: "button", text: "Voltar um dia", disabled: today() <= state().start ? "disabled" : null, onclick: () => moveDay(-1) }),
       el("button", { class: "btn btn-quiet", type: "button", text: "Simular notificação das 7h", onclick: simulateNotice }),
       el("button", {
-        class: "btn btn-quiet", type: "button", text: "Zerar demo",
+        class: "btn btn-quiet", type: "button", text: COACH ? "Recomeçar demonstração" : "Zerar demo",
         onclick: () => {
           Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
           $("demo-notice").replaceChildren();
@@ -770,7 +798,7 @@ function renderDemoBar() {
           selectDay(today());
         },
       }),
-      el("a", { class: "btn btn-quiet demo-exit", href: exit.pathname + exit.search, text: "Sair do demo" }),
+      COACH ? null : el("a", { class: "btn btn-quiet demo-exit", href: exit.pathname + exit.search, text: "Sair do demo" }),
     ]),
     el("div", { id: "demo-notice", "aria-live": "polite" }),
   );

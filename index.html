@@ -321,6 +321,9 @@
     .demo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .demo-actions .btn { min-height: 46px; font-size: 15px; width: 100%; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
     .demo-actions .btn:nth-child(3) { grid-column: 1 / -1; }
+    .demo-actions.is-coach { grid-template-columns: 1fr; }
+    .demo.is-coach { margin: 36px 0 0; border: 1px dashed var(--line); }
+    .demo.is-coach .demo-title { color: var(--mist); font-weight: 600; font-size: 15px; }
     .demo-exit { display: grid; place-items: center; text-decoration: none; }
 
     .fake-push {
@@ -390,6 +393,6 @@
     <div id="rem-body"></div>
     <div class="status" id="rem-status" role="status"></div>
   </dialog>
-  <script type="module" src="app.js?v=15"></script>
+  <script type="module" src="app.js?v=16"></script>
 </body>
 </html>
