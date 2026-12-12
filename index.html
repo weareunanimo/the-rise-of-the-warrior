@@ -18,13 +18,15 @@
   <style>
     :root {
       --night: #1E2338;
-      --dusk: #2A3050;
-      --line: #3B4268;
+      --dusk: #262C4A;
+      --line: #394066;
       --bone: #EFEBE2;
       --mist: #A7ABC4;
       --sun: #F4A940;
       --sun-ink: #2A1A00;
       --done: #8DB59A;
+      --on: #4CC38A;
+      --off: #E5484D;
       --font: "Anybody", ui-sans-serif, system-ui, -apple-system, sans-serif;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -50,6 +52,8 @@
     button { font: inherit; color: inherit; }
     :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
 
+    /* topo */
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 20px; }
     .brand {
       margin: 0;
       font-size: 15px;
@@ -58,37 +62,60 @@
       letter-spacing: 0.01em;
       color: var(--mist);
     }
-
-    .days {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
-      margin: 0 0 28px;
-      padding: 0;
-      list-style: none;
-    }
-    .days button {
-      width: 100%;
-      min-height: 52px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: transparent;
-      font-size: 14px;
-      font-weight: 600;
-      font-variation-settings: "wdth" 85;
-      display: grid;
-      place-items: center;
-      gap: 2px;
-      padding: 6px 0;
+    .rem-btn {
+      position: relative;
+      display: grid; place-items: center;
+      width: 42px; height: 42px;
+      border: 0; border-radius: 12px;
+      background: var(--sun); color: var(--sun-ink);
       cursor: pointer;
     }
-    .days button[aria-pressed="true"] { background: var(--bone); color: var(--night); border-color: var(--bone); }
+    .rem-dot {
+      position: absolute; top: -3px; right: -3px;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--off); box-shadow: 0 0 0 2.5px var(--night);
+    }
+    .rem-dot.is-on { background: var(--on); }
+
+    /* barra de dias */
+    .days {
+      display: flex;
+      gap: 6px;
+      margin: 0 -20px 26px;
+      padding: 2px 20px;
+      list-style: none;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+    .days::-webkit-scrollbar { display: none; }
+    .days li { flex: none; scroll-snap-align: center; }
+    .days button {
+      width: 58px;
+      height: 70px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: transparent;
+      display: grid;
+      grid-template-rows: auto auto 6px;
+      align-content: center;
+      justify-items: center;
+      gap: 2px;
+      padding: 0;
+      cursor: pointer;
+    }
+    .d-name { font-size: 15px; font-weight: 700; font-variation-settings: "wdth" 85; line-height: 1.1; }
+    .d-date { font-size: 12px; color: var(--mist); line-height: 1.1; font-variant-numeric: tabular-nums; }
     .days .mark { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
     .days .is-today .mark { background: var(--sun); }
     .days .is-complete .mark { background: var(--done); }
+    .days .is-personal { border-style: dashed; border-color: var(--mist); }
+    .days button[aria-pressed="true"] { background: var(--bone); color: var(--night); border: 1px solid var(--bone); }
+    .days button[aria-pressed="true"] .d-date { color: #4A4F6A; }
 
+    /* dia */
     .day-head h2 {
-      margin: 0;
+      margin: 0 0 18px;
       font-size: clamp(40px, 12vw, 72px);
       line-height: 0.92;
       font-weight: 850;
@@ -96,49 +123,38 @@
       letter-spacing: -0.01em;
       text-transform: lowercase;
     }
-    .day-head p { margin: 10px 0 0; color: var(--mist); font-size: 16px; }
 
-    .horizon {
-      position: relative;
-      height: 6px;
-      margin: 18px 0 30px;
-      background: var(--dusk);
-      border-radius: 3px;
-      overflow: hidden;
-    }
-    .horizon span {
-      position: absolute; inset: 0 auto 0 0;
-      width: 0;
-      background: var(--sun);
-      border-radius: 3px;
-      transition: width 400ms cubic-bezier(.2,.7,.2,1);
-    }
-
-    ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-
-    .step {
-      border-radius: 14px;
+    /* container do treino */
+    .workout {
       border: 1px solid var(--line);
-      padding: 14px 16px;
+      border-radius: 18px;
+      background: var(--dusk);
+      padding: 18px 18px 16px;
+    }
+    .workout.is-rest { border-style: dashed; background: transparent; }
+    .workout-name { margin: 0; font-size: 20px; font-weight: 800; font-variation-settings: "wdth" 115; line-height: 1.2; }
+    .workout-meta { margin: 4px 0 0; font-size: 15px; color: var(--mist); }
+
+    ol.steps { list-style: none; margin: 12px 0 0; padding: 0; }
+    ol.steps:empty { display: none; }
+    .step {
       display: grid;
-      grid-template-columns: 30px 1fr;
-      column-gap: 12px;
+      grid-template-columns: 28px 1fr;
+      column-gap: 10px;
       align-items: start;
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
     }
     .step .n {
       font-weight: 800;
       font-variation-settings: "wdth" 60;
-      font-size: 20px;
-      line-height: 1.2;
+      font-size: 19px;
+      line-height: 1.3;
       color: var(--mist);
     }
-    .step h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
-    .step .detail { margin: 6px 0 0; padding: 0; list-style: none; color: var(--mist); }
+    .step h4 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
     .step-time { margin: 2px 0 0; font-size: 14px; color: var(--mist); }
-    .step.is-rest { border-style: dashed; grid-template-columns: 1fr; }
-    .step.is-rest h3 { color: var(--bone); }
-    .rest-note { margin: 6px 0 0; color: var(--mist); }
-    .step.is-current .step-time { color: var(--sun); font-size: 15px; }
+    .step .detail { margin: 6px 0 0; padding: 0; list-style: none; color: var(--mist); }
     .step .detail li + li { margin-top: 4px; }
     .video {
       display: block;
@@ -152,28 +168,18 @@
       white-space: nowrap;
     }
 
-    .step.is-upcoming { opacity: 0.55; }
+    .step.is-upcoming { opacity: 0.6; }
     .step.is-upcoming .detail { display: none; }
-    .step.is-upcoming.is-open { opacity: 0.9; }
+    .step.is-upcoming.is-open { opacity: 0.95; }
     .step.is-open .detail { display: block; }
 
-    .step.is-current {
-      background: var(--dusk);
-      border-color: var(--sun);
-      padding: 20px 18px 18px;
-    }
-    .step.is-current .n { color: var(--sun); font-size: 26px; }
-    .step.is-current h3 {
-      font-size: 26px;
-      font-weight: 800;
-      font-variation-settings: "wdth" 125;
-      line-height: 1.1;
-    }
+    .step.is-current .n { color: var(--sun); font-size: 24px; line-height: 1.1; }
+    .step.is-current h4 { font-size: 24px; font-weight: 800; font-variation-settings: "wdth" 125; line-height: 1.1; }
+    .step.is-current .step-time { color: var(--sun); font-size: 15px; }
     .step.is-current .detail { color: var(--bone); font-size: 18px; margin-top: 10px; }
 
-    .step.is-done { border-style: dashed; padding: 10px 16px; }
     .step.is-done .n { color: var(--done); }
-    .step.is-done h3 { font-weight: 500; color: var(--mist); text-decoration: line-through; text-decoration-color: var(--done); }
+    .step.is-done h4 { font-weight: 500; color: var(--mist); text-decoration: line-through; text-decoration-color: var(--done); }
     .step.is-done .detail { display: none; }
     .step.is-done.is-open .detail { display: block; }
 
@@ -182,26 +188,40 @@
       box-sizing: border-box;
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 12px;
       width: 100%;
+      min-height: 26px;
       cursor: pointer;
-      min-height: 28px;
     }
-    .step-toggle::after { content: "+"; font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 400; color: var(--bone); font-size: 26px; line-height: 0.8; }
-    .step-toggle[aria-expanded="true"]::after { content: "\2212"; }
+    .details-icon {
+      flex: none;
+      width: 20px; height: 20px;
+      background: var(--mist);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 10.5h16M4 15h10M4 19.5h7'/%3E%3C/svg%3E") center / contain no-repeat;
+              mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 10.5h16M4 15h10M4 19.5h7'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .step-toggle[aria-expanded="true"] .details-icon { background: var(--sun); }
     .step-toggle:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 4px; }
 
-    .actions { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 18px; }
+    /* botões */
     .btn {
-      min-height: 60px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 58px;
+      padding: 0 16px;
       border-radius: 12px;
       border: 0;
       font-size: 20px;
       font-weight: 800;
       font-variation-settings: "wdth" 120;
+      line-height: 1;
+      text-decoration: none;
       cursor: pointer;
     }
+    /* centraliza pela altura das maiúsculas, que é o que o olho lê como centro */
+    .btn { padding-top: 0.22em; }
     .btn-primary { background: var(--sun); color: var(--sun-ink); }
     .btn-primary:active { transform: translateY(1px); }
     .btn-quiet {
@@ -210,53 +230,62 @@
       color: var(--bone);
       font-size: 17px;
       font-weight: 600;
-      min-height: 52px;
+      font-variation-settings: "wdth" 100;
+      min-height: 50px;
     }
-    .btn-quiet { font-variation-settings: "wdth" 100; }
     .btn-quiet.is-running { border-color: var(--sun); color: var(--sun); font-variant-numeric: tabular-nums; }
+    .btn-link {
+      justify-self: center;
+      background: none; border: 0;
+      padding: 10px 8px;
+      color: var(--mist);
+      font-size: 15px; font-weight: 600;
+      text-decoration: underline; text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .actions { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 16px; }
     .undo {
-      grid-column: 1 / -1;
+      grid-column: 2;
       justify-self: start;
       margin-top: 2px;
       background: none; border: 0; padding: 4px 0;
       color: var(--mist); font-size: 14px; text-decoration: underline; cursor: pointer;
     }
-    .step.is-done .undo { grid-column: 2; }
+
+    .workout-actions { display: grid; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .workout.is-rest .workout-actions { border-top: 0; padding-top: 10px; }
+    #swap:empty { display: none; }
+    .flash { margin: 4px 0 0; font-size: 15px; color: var(--sun); text-align: center; }
 
     .finished {
-      margin-top: 18px;
-      padding: 22px 18px;
+      margin: 4px 0 14px;
+      padding: 18px 16px;
       border-radius: 14px;
       background: var(--done);
       color: #10261A;
     }
-    .finished h3 { margin: 0; font-size: 26px; font-weight: 850; font-variation-settings: "wdth" 130; line-height: 1.1; }
-    .finished p { margin: 8px 0 0; }
+    .finished h3 { margin: 0; font-size: 22px; font-weight: 850; font-variation-settings: "wdth" 130; line-height: 1.1; }
+    .finished p { margin: 6px 0 0; }
+    #finished:empty { display: none; }
 
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 22px; }
-    .top .brand { margin: 0; }
-    .rem-btn {
-      position: relative;
-      display: grid; place-items: center;
-      width: 44px; height: 44px; margin-right: -10px;
-      border: 0; background: none; color: var(--mist); cursor: pointer; border-radius: 10px;
-    }
-    .rem-dot {
-      position: absolute; top: 8px; right: 7px;
-      width: 9px; height: 9px; border-radius: 50%;
-      background: var(--sun); box-shadow: 0 0 0 2px var(--night);
-    }
+    /* painel de lembretes */
     .sheet {
       width: min(100% - 24px, 30rem);
       margin: auto auto calc(12px + var(--safe-bottom));
-      padding: 18px 18px 20px;
+      padding: 18px 18px 16px;
       border: 1px solid var(--line); border-radius: 18px;
       background: var(--dusk); color: var(--bone);
     }
     .sheet::backdrop { background: rgba(10, 12, 24, 0.6); }
-    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .sheet h2 { margin: 0; font-size: 18px; font-weight: 700; }
-    .sheet-close { background: none; border: 0; color: var(--mist); font-size: 15px; padding: 8px 0 8px 12px; cursor: pointer; }
+    .sheet-close {
+      display: grid; place-items: center;
+      width: 36px; height: 36px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: transparent; color: var(--bone);
+      cursor: pointer;
+    }
     .sheet p { margin: 0 0 14px; color: var(--mist); font-size: 15px; }
     .sheet ol { margin: 0 0 4px; padding-left: 20px; color: var(--mist); font-size: 15px; }
     .rem-time { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 16px; }
@@ -264,23 +293,10 @@
       font: inherit; font-size: 17px; color: var(--night); background: var(--bone);
       border: 0; border-radius: 10px; padding: 8px 12px; min-height: 44px;
     }
-    .rem-actions { display: grid; gap: 8px; }
+    .rem-actions { display: grid; gap: 4px; }
     .rem-actions .btn { width: 100%; }
-    .status { min-height: 1.4em; margin-top: 10px; font-size: 15px; color: var(--mist); }
-
-    .days .is-personal { border-style: dashed; border-color: var(--mist); }
-    .days [aria-pressed="true"].is-personal { border-style: solid; }
-    .legend { margin: -16px 0 24px; font-size: 14px; color: var(--mist); }
-    .legend span { display: block; }
-    .legend span:empty { display: none; }
-
-    .swap { display: grid; gap: 8px; margin: -12px 0 26px; }
-    .swap .btn { min-height: 46px; font-size: 16px; }
-    .flash { margin: 0; font-size: 15px; color: var(--sun); }
-    .btn-swap { display: grid; place-items: center; gap: 0; padding: 6px 12px; line-height: 1.25; }
-    .btn-swap small { font-size: 13px; font-weight: 500; color: var(--mist); }
-
-
+    .status { min-height: 0; font-size: 15px; color: var(--mist); text-align: center; }
+    .status:not(:empty) { margin-top: 10px; }
 
     .demo {
       margin: 0 0 26px;
@@ -303,7 +319,7 @@
       min-height: 44px;
     }
     .demo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .demo-actions .btn { min-height: 46px; font-size: 15px; }
+    .demo-actions .btn { min-height: 46px; font-size: 15px; width: 100%; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
     .demo-actions .btn:nth-child(3) { grid-column: 1 / -1; }
     .demo-exit { display: grid; place-items: center; text-decoration: none; }
 
@@ -328,7 +344,7 @@
     .fake-push small { color: #5B6078; font-size: 13px; }
 
     @media (prefers-reduced-motion: reduce) {
-      .horizon span { transition: none; }
+      * { scroll-behavior: auto !important; }
     }
   </style>
 </head>
@@ -339,40 +355,41 @@
     <header class="top">
       <h1 class="brand">the rise of the warrior</h1>
       <button class="rem-btn" id="rem-btn" type="button" aria-label="Lembretes" aria-haspopup="dialog">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>
-          <path d="M3.5 10h17M8 3v4M16 3v4"/>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/>
+          <path d="M10 20a2.2 2.2 0 0 0 4 0"/>
         </svg>
-        <span class="rem-dot" id="rem-dot" hidden></span>
+        <span class="rem-dot" id="rem-dot"></span>
       </button>
     </header>
 
-    <nav aria-label="Dias da semana">
+    <nav aria-label="Dias">
       <ul class="days" id="days"></ul>
     </nav>
-    <p class="legend"><span>Borda tracejada é dia de treino no box.</span></p>
 
     <section aria-live="polite">
       <header class="day-head">
         <h2 id="day-name"></h2>
-        <p id="day-summary"></p>
       </header>
-      <div class="horizon" aria-hidden="true"><span id="progress"></span></div>
-      <div id="swap"></div>
-      <ol class="steps" id="steps"></ol>
-      <div id="finished"></div>
+      <div class="workout" id="workout">
+        <div id="workout-head"></div>
+        <ol class="steps" id="steps"></ol>
+        <div id="finished"></div>
+        <div id="swap"></div>
+      </div>
     </section>
-
   </main>
 
   <dialog class="sheet" id="rem-dialog" aria-labelledby="rem-title">
     <div class="sheet-head">
       <h2 id="rem-title">Lembretes</h2>
-      <button class="sheet-close" id="rem-close" type="button">Fechar</button>
+      <button class="sheet-close" id="rem-close" type="button" aria-label="Fechar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
     <div id="rem-body"></div>
     <div class="status" id="rem-status" role="status"></div>
   </dialog>
-  <script type="module" src="app.js?v=14"></script>
+  <script type="module" src="app.js?v=15"></script>
 </body>
 </html>

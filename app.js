@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=14";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=15";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -180,10 +180,14 @@ function saveState(s) {
 
 // ---------- plano ----------
 
+// Barra de dias: semana passada, esta e a próxima (21 dias, com rolagem lateral).
+const stripDates = () => Array.from({ length: 21 }, (_, i) => addDays(weekStart(), i - 7));
+
 function weekEntries() {
   const st = state();
-  const dates = weekDates();
-  const until = dates[6] < st.start ? st.start : dates[6];
+  const dates = stripDates();
+  const last = dates[dates.length - 1];
+  const until = last < st.start ? st.start : last;
   const all = walk(st, today(), until);
   const byDate = Object.fromEntries(all.map((e) => [e.date, e]));
   return dates.map((d) => byDate[d] || { date: d, when: d < today() ? "past" : "future", before: true });
@@ -202,15 +206,21 @@ function contentFor(entry) {
   return { key: `q:${k}`, ...WORKOUTS[id] };
 }
 
-const readProgress = (key) => (key ? read(`prog:${key}`, []) : []);
-const writeProgress = (key, done) => write(`prog:${key}`, done);
+// Progresso das etapas é por dia: um treino que fica para o dia seguinte começa do zero lá.
+function readProgress(entry, content) {
+  if (!content.key) return [];
+  const v = read(`prog:${entry.date}:${content.key}`, null);
+  if (v) return v;
+  return entry.date === realToday() ? read(`prog:${content.key}`, []) : []; // versão antiga do app
+}
+const writeProgress = (entry, content, done) => write(`prog:${entry.date}:${content.key}`, done);
 
 const isPersonal = (entry) => !entry.before && (entry.extra || entry.item.id === "P");
 
 // Quando todas as etapas de hoje estão feitas, o treino sai da fila.
 function updateCompletion(entry, content) {
   const st = state();
-  const complete = readProgress(content.key).length === content.steps.length;
+  const complete = readProgress(entry, content).length === content.steps.length;
   const mark = entry.extra ? "extra" : entry.item.k;
   if (complete) st.completed[entry.date] = mark;
   else if (st.completed[entry.date] === mark) delete st.completed[entry.date];
@@ -280,6 +290,8 @@ function el(tag, attrs = {}, children = []) {
   return node;
 }
 
+let stripScrolled = false;
+
 function renderDays(entries) {
   const list = $("days");
   list.replaceChildren();
@@ -288,16 +300,26 @@ function renderDays(entries) {
     const isToday = entry.date === today();
     const personal = isPersonal(entry);
     const cls = [isToday ? "is-today" : "", entry.done ? "is-complete" : "", personal ? "is-personal" : ""].join(" ").trim();
-    const label = `${name}${isToday ? ", hoje" : ""}${personal ? ", treino no box" : ""}${entry.done ? ", feito" : ""}`;
+    const label = `${name}, ${shortDate(entry.date)}${isToday ? ", hoje" : ""}${personal ? ", treino no box" : ""}${entry.done ? ", feito" : ""}`;
+    const key = DAY_KEYS[weekdayOf(entry.date)];
     list.append(el("li", {}, el("button", {
       class: cls,
       type: "button",
+      "data-date": entry.date,
       "aria-pressed": String(entry.date === selected),
       "aria-label": label,
       onclick: () => selectDay(entry.date),
-    }, [el("span", { text: DAY_KEYS[weekdayOf(entry.date)] === "sab" ? "sáb" : DAY_KEYS[weekdayOf(entry.date)] }),
-      el("span", { class: "mark", "aria-hidden": "true" })])));
+    }, [
+      el("span", { class: "d-name", text: key === "sab" ? "sáb" : key }),
+      el("span", { class: "d-date", text: shortDate(entry.date) }),
+      el("span", { class: "mark", "aria-hidden": "true" }),
+    ])));
   });
+  if (!stripScrolled) {
+    stripScrolled = true;
+    const btn = list.querySelector(`[data-date="${selected}"]`);
+    if (btn) list.scrollLeft = btn.offsetLeft - (list.clientWidth - btn.offsetWidth) / 2;
+  }
 }
 
 function stopTimer() {
@@ -375,20 +397,23 @@ function detailItem(d) {
   ]);
 }
 
-function summaryFor(entry, content) {
-  if (entry.before) return "";
-  const time = content.minutes ? `, ${content.minutes}` : "";
+// Linha pequena embaixo do nome do treino.
+function metaFor(entry, content, done) {
   const box = entry.extra || entry.item.id === "P";
-  let text = box ? "Treino no box, com o personal." : `Em casa. ${content.name}${time}.`;
-  if (entry.when === "past") return entry.done ? `${text} Feito.` : "";
-  return text;
+  const where = box ? "No box, com o personal" : "Em casa";
+  const time = content.minutes ? `, ${content.minutes}` : "";
+  if (entry.when === "past") {
+    if (entry.done) return `${where}. Feito.`;
+    return `Parcial, ${done.length} de ${content.steps.length} etapas. Passou para o dia seguinte.`;
+  }
+  return `${where}${time}`;
 }
 
 function controlsFor(entry) {
   if (entry.before || entry.when === "past") return null;
   const isToday = entry.when === "today";
   const ov = state().overrides[entry.date];
-  const box = el("div", { class: "swap" });
+  const box = el("div", { class: "workout-actions" });
 
   const horizon = () => walk(state(), today(), addDays(today(), 13));
   const apply = (fn) => {
@@ -399,31 +424,13 @@ function controlsFor(entry) {
     flash = describeShift(before, after);
     renderSteps();
   };
+  const link = (text, fn) => el("button", { class: "btn-link", type: "button", text, onclick: () => apply(fn) });
 
   if (entry.extra || ov === "personal") {
-    box.append(el("button", {
-      class: "btn btn-quiet", type: "button", text: "Desfazer, não treinei no box",
-      onclick: () => apply(() => setOverride(entry.date, null)),
-    }));
+    box.append(link("Desfazer, não treinei no box", () => setOverride(entry.date, null)));
   } else if (entry.item.id === "P") {
-    box.append(el("button", {
-      class: "btn btn-quiet", type: "button",
-      text: isToday ? "Hoje não fui ao box" : "Neste dia não vou ao box",
-      onclick: () => apply(() => setOverride(entry.date, "skip")),
-    }));
+    box.append(link(isToday ? "Hoje não fui ao box" : "Neste dia não vou ao box", () => setOverride(entry.date, "skip")));
   } else {
-    if (ov === "skip") {
-      box.append(el("button", {
-        class: "btn btn-quiet", type: "button", text: "Desfazer, o box volta para este dia",
-        onclick: () => apply(() => setOverride(entry.date, null)),
-      }));
-    } else {
-      box.append(el("button", {
-        class: "btn btn-quiet", type: "button",
-        text: isToday ? "Hoje treinei no box" : "Neste dia vou treinar no box",
-        onclick: () => apply(() => setOverride(entry.date, "personal")),
-      }));
-    }
     const target = swapTarget(entry);
     if (target) {
       box.append(el("button", {
@@ -431,6 +438,9 @@ function controlsFor(entry) {
         onclick: () => apply(() => doSwap(entry, target)),
       }));
     }
+    box.append(ov === "skip"
+      ? link("Desfazer, o box volta para este dia", () => setOverride(entry.date, null))
+      : link(isToday ? "Hoje treinei no box" : "Neste dia vou treinar no box", () => setOverride(entry.date, "personal")));
   }
   if (flash) box.append(el("p", { class: "flash", role: "status", text: flash }));
   return box;
@@ -442,53 +452,53 @@ function renderSteps() {
   if (!entries.some((e) => e.date === selected)) selected = today();
   const entry = entries.find((e) => e.date === selected);
   const content = contentFor(entry);
-  const done = readProgress(content.key);
+  const done = readProgress(entry, content);
   const editable = entry.when === "today" && !entry.before;
   const current = editable ? content.steps.findIndex((_, i) => !done.includes(i)) : -2;
+  const missed = entry.when === "past" && !entry.done && !entry.before && done.length === 0;
 
   $("day-name").textContent = dayName(entry.date);
-  const count = content.steps.length
-    ? ` ${done.length} de ${content.steps.length} ${content.steps.length === 1 ? "feita" : "feitas"}.`
-    : "";
-  $("day-summary").textContent = `${shortDate(entry.date)}. ${summaryFor(entry, content)}${entry.when === "today" ? count : ""}`.trim();
-  $("progress").style.width = content.steps.length ? `${(done.length / content.steps.length) * 100}%` : "0";
 
-  const swap = $("swap");
-  swap.replaceChildren();
-  const control = controlsFor(entry);
-  if (control) swap.append(control);
-  flash = "";
+  const head = $("workout-head");
+  head.replaceChildren();
+  if (entry.before) {
+    head.append(
+      el("h3", { class: "workout-name", text: "Antes de começar" }),
+      el("p", { class: "workout-meta", text: "O app começou a contar a partir do primeiro dia em que você abriu ele." }),
+    );
+  } else if (missed) {
+    head.append(
+      el("h3", { class: "workout-name", text: "Não teve treino" }),
+      el("p", { class: "workout-meta", text: `${content.name} passou para o dia seguinte.` }),
+    );
+  } else {
+    head.append(
+      el("h3", { class: "workout-name", text: content.name }),
+      el("p", { class: "workout-meta", text: metaFor(entry, content, done) }),
+    );
+  }
+  $("workout").classList.toggle("is-rest", entry.before || missed);
 
   const list = $("steps");
   list.replaceChildren();
-  const missed = entry.when === "past" && !entry.done && !entry.before;
-  if (missed || entry.before) {
-    list.append(el("li", { class: "step is-rest" }, [
-      el("div", {}, [
-        el("h3", { text: entry.before ? "Antes de começar" : "Não teve treino" }),
-        el("p", { class: "rest-note", text: entry.before
-          ? "O app começou a contar a partir do primeiro dia em que você abriu ele."
-          : `${content.name} passou para o dia seguinte.` }),
-      ]),
-    ]));
-  }
   (missed || entry.before ? [] : content.steps).forEach((step, i) => {
     const isDone = done.includes(i);
     const isCurrent = i === current;
     const stepState = isDone ? "is-done" : isCurrent ? "is-current" : "is-upcoming";
     const open = !isCurrent && expanded.has(i);
     const title = isCurrent
-      ? el("h3", { text: step.title })
-      : el("h3", {}, el("button", {
+      ? el("h4", { text: step.title })
+      : el("h4", {}, el("button", {
         class: "step-toggle",
         type: "button",
         "aria-expanded": String(open),
+        "aria-label": `${step.title}, ${open ? "esconder detalhes" : "ver detalhes"}`,
         onclick: () => {
           if (expanded.has(i)) expanded.delete(i);
           else expanded.add(i);
           renderSteps();
         },
-      }, step.title));
+      }, [el("span", { text: step.title }), el("span", { class: "details-icon", "aria-hidden": "true" })]));
 
     const body = [
       el("span", { class: "n", text: String(i + 1), "aria-hidden": "true" }),
@@ -522,13 +532,20 @@ function renderSteps() {
       el("p", { text: "Tudo feito. Bebe água e descansa." }),
     ]));
   }
+
+  const swap = $("swap");
+  swap.replaceChildren();
+  const control = controlsFor(entry);
+  if (control) swap.append(control);
+  flash = "";
+
   renderDays(entries);
 }
 
 function markDone(entry, content, i) {
-  const done = readProgress(content.key);
+  const done = readProgress(entry, content);
   if (!done.includes(i)) done.push(i);
-  writeProgress(content.key, done);
+  writeProgress(entry, content, done);
   updateCompletion(entry, content);
   renderSteps();
   const next = document.querySelector(".step.is-current");
@@ -536,7 +553,7 @@ function markDone(entry, content, i) {
 }
 
 function undo(entry, content, i) {
-  writeProgress(content.key, readProgress(content.key).filter((x) => x !== i));
+  writeProgress(entry, content, readProgress(entry, content).filter((x) => x !== i));
   updateCompletion(entry, content);
   renderSteps();
 }
@@ -603,7 +620,7 @@ async function syncSchedule() {
 const reminderTime = () => read("notify-time", "07:00");
 
 function remindersOn(on) {
-  $("rem-dot").hidden = !on;
+  $("rem-dot").classList.toggle("is-on", on);
   $("rem-btn").setAttribute("aria-label", on ? `Lembretes ativos às ${reminderTime()}` : "Lembretes desligados");
 }
 
@@ -697,7 +714,7 @@ async function renderReminders() {
       timeField(),
       el("div", { class: "rem-actions" }, [
         el("button", { class: "btn btn-primary", type: "button", text: "Salvar horário", onclick: () => saveTime(sub) }),
-        el("button", { class: "btn btn-quiet", type: "button", text: "Cancelar lembretes", onclick: () => cancelReminders(sub) }),
+        el("button", { class: "btn-link", type: "button", text: "Cancelar lembretes", onclick: () => cancelReminders(sub) }),
       ]),
     );
     return;
