@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=13";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=14";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -380,13 +380,7 @@ function summaryFor(entry, content) {
   const time = content.minutes ? `, ${content.minutes}` : "";
   const box = entry.extra || entry.item.id === "P";
   let text = box ? "Treino no box, com o personal." : `Em casa. ${content.name}${time}.`;
-  if (!entry.extra && entry.item.planned !== entry.date && state().swaps[entry.item.k] === undefined) {
-    text += entry.item.planned < entry.date
-      ? ` Ficou de ${entry.item.planned < weekStart() ? "antes desta semana" : dayName(entry.item.planned).toLowerCase()}.`
-      : ` Estava previsto para ${dayName(entry.item.planned).toLowerCase()}.`;
-  }
   if (entry.when === "past") return entry.done ? `${text} Feito.` : "";
-  if (entry.when === "future") text += " Previsto, se tudo seguir o plano.";
   return text;
 }
 
@@ -606,7 +600,22 @@ async function syncSchedule() {
   }
 }
 
+const reminderTime = () => read("notify-time", "07:00");
+
+function remindersOn(on) {
+  $("rem-dot").hidden = !on;
+  $("rem-btn").setAttribute("aria-label", on ? `Lembretes ativos às ${reminderTime()}` : "Lembretes desligados");
+}
+
+function timeField() {
+  return el("label", { class: "rem-time" }, [
+    el("span", { text: "Horário do lembrete" }),
+    el("input", { type: "time", id: "rem-time", value: reminderTime(), step: "900" }),
+  ]);
+}
+
 async function enableReminders() {
+  const time = $("rem-time").value || "07:00";
   setStatus("Pedindo permissão...");
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
@@ -618,14 +627,37 @@ async function enableReminders() {
     const reg = await navigator.serviceWorker.ready;
     const { publicKey } = await (await fetch(SUBSCRIBE_URL)).json();
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
-    await post({ subscription: sub.toJSON(), schedule: state() });
-    const t = await post({ action: "test", endpoint: sub.endpoint });
-    if (!t.ok) throw new Error("test");
-    setStatus("Pronto. Chegou uma notificação de teste agora.");
+    await post({ subscription: sub.toJSON(), schedule: state(), time });
+    write("notify-time", time);
+    setStatus("");
     renderReminders();
   } catch (e) {
     console.error(e);
     setStatus("Não consegui ativar. Confira a internet e tente de novo.");
+  }
+}
+
+async function saveTime(sub) {
+  const time = $("rem-time").value;
+  if (!time) return;
+  try {
+    await post({ action: "time", endpoint: sub.endpoint, time });
+    write("notify-time", time);
+    setStatus(`Horário salvo. Próximo lembrete às ${time}.`);
+    remindersOn(true);
+  } catch {
+    setStatus("Não consegui salvar. Confira a internet e tente de novo.");
+  }
+}
+
+async function cancelReminders(sub) {
+  try {
+    await post({ action: "unsubscribe", endpoint: sub.endpoint }).catch(() => {});
+    await sub.unsubscribe();
+    setStatus("Lembretes cancelados.");
+    renderReminders();
+  } catch {
+    setStatus("Não consegui cancelar. Tente de novo.");
   }
 }
 
@@ -634,49 +666,50 @@ async function renderReminders() {
   box.replaceChildren();
 
   if (DEMO) {
-    box.append(el("p", { text: "No modo demo os lembretes de verdade ficam de fora. Use Simular notificação, lá em cima." }));
+    remindersOn(false);
+    box.append(el("p", { text: "No modo demo os lembretes ficam desligados." }));
     return;
   }
   if (isIOS() && !isStandalone()) {
+    remindersOn(false);
     box.append(
-      el("p", { text: "Para receber os lembretes às 7h, o app precisa estar na tela de início." }),
+      el("p", { text: "Para receber lembretes, o app precisa estar na tela de início." }),
       el("ol", {}, [
         el("li", { text: "Toque em Compartilhar no Safari" }),
         el("li", { text: "Escolha Adicionar à Tela de Início" }),
-        el("li", { text: "Abra pelo ícone e volte aqui" }),
+        el("li", { text: "Abra pelo ícone" }),
       ]),
     );
     return;
   }
   if (!pushSupported()) {
-    box.append(el("p", { text: "Este navegador não recebe notificações. No iPhone, abra pelo ícone da tela de início." }));
+    remindersOn(false);
+    box.append(el("p", { text: "Este navegador não recebe notificações." }));
     return;
   }
 
   const sub = await currentSubscription();
   if (sub && Notification.permission === "granted") {
-    post({ subscription: sub.toJSON(), schedule: state() }).catch(() => {});
+    remindersOn(true);
+    post({ subscription: sub.toJSON(), schedule: state(), time: reminderTime() }).catch(() => {});
     box.append(
-      el("p", { text: "Ativos. Às 7h, com o treino do dia. Se um treino ficou para trás, o aviso traz ele. Dia de box fica sem aviso." }),
-      el("button", {
-        class: "btn btn-quiet", type: "button", text: "Enviar notificação de teste",
-        onclick: async () => {
-          setStatus("Enviando...");
-          try {
-            const t = await post({ action: "test", endpoint: sub.endpoint });
-            setStatus(t.ok ? "Enviada." : "Não consegui enviar. Tente ativar de novo.");
-          } catch {
-            setStatus("Não consegui enviar. Tente ativar de novo.");
-          }
-        },
-      }),
+      el("p", { text: "Todo dia, no horário abaixo, com o treino do dia. Dia de box fica sem aviso." }),
+      timeField(),
+      el("div", { class: "rem-actions" }, [
+        el("button", { class: "btn btn-primary", type: "button", text: "Salvar horário", onclick: () => saveTime(sub) }),
+        el("button", { class: "btn btn-quiet", type: "button", text: "Cancelar lembretes", onclick: () => cancelReminders(sub) }),
+      ]),
     );
     return;
   }
 
+  remindersOn(false);
   box.append(
-    el("p", { text: "Um aviso às 7h com o treino do dia. Tocar no aviso abre o treino." }),
-    el("button", { class: "btn btn-primary", type: "button", text: "Ativar lembretes", onclick: enableReminders }),
+    el("p", { text: "Um aviso por dia com o treino do dia. Dia de box fica sem aviso." }),
+    timeField(),
+    el("div", { class: "rem-actions" }, [
+      el("button", { class: "btn btn-primary", type: "button", text: "Ativar lembretes", onclick: enableReminders }),
+    ]),
   );
 }
 
@@ -686,10 +719,8 @@ function renderDemoBar() {
   const bar = $("demo");
   if (!DEMO) {
     bar.hidden = true;
-    $("demo-link").hidden = false;
     return;
   }
-  $("demo-link").hidden = true;
   bar.hidden = false;
   bar.replaceChildren();
 
@@ -768,6 +799,16 @@ if ("serviceWorker" in navigator) {
 document.addEventListener("visibilitychange", () => {
   // se o app ficou aberto de um dia para o outro, volta para o dia certo
   if (document.visibilityState === "visible") renderSteps();
+});
+
+$("rem-btn").addEventListener("click", () => {
+  setStatus("");
+  renderReminders();
+  $("rem-dialog").showModal();
+});
+$("rem-close").addEventListener("click", () => $("rem-dialog").close());
+$("rem-dialog").addEventListener("click", (e) => {
+  if (e.target === $("rem-dialog")) $("rem-dialog").close(); // toque fora fecha
 });
 
 renderDemoBar();

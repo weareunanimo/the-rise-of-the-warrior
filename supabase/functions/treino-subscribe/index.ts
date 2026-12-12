@@ -1,7 +1,9 @@
 // Inscrição do iPhone para receber os lembretes de treino.
 // GET  devolve a chave pública VAPID (gera na primeira vez).
 // POST { subscription, schedule? } salva a inscrição. POST { action: "test", endpoint } manda um push de teste.
-// POST { action: "schedule", endpoint, schedule } guarda a fila de treinos do app, para o lembrete das 7h.
+// POST { action: "schedule", endpoint, schedule } guarda a fila de treinos do app, para o lembrete.
+// POST { action: "time", endpoint, time: "HH:MM" } muda o horário do lembrete.
+// POST { action: "unsubscribe", endpoint } cancela os lembretes desse aparelho.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { generateVapidKeys, sendPush, type VapidKeys } from "./webpush.ts";
 
@@ -71,6 +73,8 @@ function cleanSchedule(raw: any) {
   return { start: raw.start, swaps, overrides, completed };
 }
 
+const cleanTime = (t: unknown) => (typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : null);
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -92,6 +96,21 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (body?.action === "time") {
+      const time = cleanTime(body.time);
+      if (!validEndpoint(body.endpoint) || !time) return json({ error: "time" }, 400);
+      const { error } = await db.from("treino_push_subscriptions").update({ notify_time: time }).eq("endpoint", body.endpoint);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (body?.action === "unsubscribe") {
+      if (!validEndpoint(body.endpoint)) return json({ error: "endpoint" }, 400);
+      const { error } = await db.from("treino_push_subscriptions").delete().eq("endpoint", body.endpoint);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
     if (body?.action === "test") {
       if (!validEndpoint(body.endpoint)) return json({ error: "endpoint" }, 400);
       const { data: sub } = await db.from("treino_push_subscriptions").select("endpoint, p256dh, auth").eq(
@@ -101,7 +120,7 @@ Deno.serve(async (req) => {
       if (!sub) return json({ error: "not_subscribed" }, 404);
       const res = await sendPush(sub, {
         title: "the rise of the warrior",
-        body: "Lembretes ativados. Às 7h, com o treino do dia.",
+        body: "Lembretes ativados.",
         url: APP_URL,
       }, await getVapid(), APP_URL);
       return json({ ok: res.ok, status: res.status });
@@ -117,6 +136,7 @@ Deno.serve(async (req) => {
       auth: sub.keys.auth.slice(0, 100),
       user_agent: (req.headers.get("user-agent") ?? "").slice(0, 300),
       ...(cleanSchedule(body?.schedule) ? { schedule: cleanSchedule(body.schedule) } : {}),
+      ...(cleanTime(body?.time) ? { notify_time: cleanTime(body.time) } : {}),
     }, { onConflict: "endpoint" });
     if (error) throw error;
     return json({ ok: true });

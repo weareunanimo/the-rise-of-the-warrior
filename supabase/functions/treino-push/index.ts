@@ -1,6 +1,6 @@
-// Chamada pelo pg_cron todo dia às 7h (horário de Brasília).
-// Usa a mesma lógica da fila do app (plan.js) para saber o treino do dia de cada aparelho,
-// incluindo treinos que ficaram de dias anteriores.
+// Chamada pelo pg_cron a cada 15 minutos. Cada aparelho tem o seu horário de lembrete (notify_time,
+// horário de Brasília) e recebe um aviso por dia, na primeira chamada depois desse horário.
+// Usa a mesma lógica da fila do app (plan.js) para saber o treino do dia.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { sendPush, type VapidKeys } from "./webpush.ts";
 import { noticeFor, weekdayOf, DAY_KEYS } from "./plan.js";
@@ -11,7 +11,18 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
   auth: { persistSession: false },
 });
 
-const brazilToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const TZ = "America/Sao_Paulo";
+const brazilDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+function brazilMinutes(d = new Date()) {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(d).split(":").map(Number);
+  return h * 60 + m;
+}
+function toMinutes(hhmm: string) {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 7 * 60;
+}
+const WINDOW = 30; // minutos depois do horário em que ainda vale mandar
 
 Deno.serve(async (req) => {
   const { data: cfg } = await db.from("treino_config").select("key, value");
@@ -25,15 +36,23 @@ Deno.serve(async (req) => {
   }
   const keys: VapidKeys = { publicKey: map.vapid_public, privateJwk: JSON.parse(map.vapid_private_jwk) };
 
-  let today = brazilToday();
+  let today = brazilDate();
+  let force = false;
   try {
     const body = await req.json();
     if (typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)) today = body.date; // teste manual
+    force = body?.force === true;
   } catch { /* corpo vazio */ }
+  const now = brazilMinutes();
 
-  const { data: subs } = await db.from("treino_push_subscriptions").select("endpoint, p256dh, auth, schedule");
+  const { data: subs } = await db.from("treino_push_subscriptions")
+    .select("endpoint, p256dh, auth, schedule, notify_time, last_sent_at");
   const results = [];
   for (const sub of subs ?? []) {
+    const start = toMinutes(sub.notify_time);
+    const inWindow = now >= start && now < start + WINDOW;
+    const sentToday = sub.last_sent_at && brazilDate(new Date(sub.last_sent_at)) === today;
+    if (!force && (!inWindow || sentToday)) continue;
     const st = sub.schedule;
     const text = st?.start && st.start <= today
       ? noticeFor(st, today)

@@ -103,14 +103,12 @@ export function walk(state, today, until) {
   return days;
 }
 
-// Texto do lembrete das 7h para o dia, ou null quando não deve avisar
+// Texto do lembrete do dia, ou null quando não deve avisar
 // (dia de personal no box).
 export function noticeFor(state, today) {
   const entry = walk(state, today, today).find((e) => e.date === today);
   if (!entry || entry.extra) return null;
-  const { id, planned } = entry.item;
-  const text = META[id] && META[id].notice;
+  const text = META[entry.item.id] && META[entry.item.id].notice;
   if (!text) return null;
-  const rolled = planned < today ? " Ficou de um dia anterior." : "";
-  return `${DAY_NAMES[weekdayOf(today)]}. ${text}${rolled}`;
+  return `${DAY_NAMES[weekdayOf(today)]}. ${text}`;
 }

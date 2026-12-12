@@ -51,7 +51,7 @@
     :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
 
     .brand {
-      margin: 0 0 22px;
+      margin: 0;
       font-size: 15px;
       font-weight: 500;
       font-variation-settings: "wdth" 140;
@@ -233,15 +233,39 @@
     .finished h3 { margin: 0; font-size: 26px; font-weight: 850; font-variation-settings: "wdth" 130; line-height: 1.1; }
     .finished p { margin: 8px 0 0; }
 
-    .reminders {
-      margin-top: 44px;
-      padding-top: 22px;
-      border-top: 1px solid var(--line);
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 22px; }
+    .top .brand { margin: 0; }
+    .rem-btn {
+      position: relative;
+      display: grid; place-items: center;
+      width: 44px; height: 44px; margin-right: -10px;
+      border: 0; background: none; color: var(--mist); cursor: pointer; border-radius: 10px;
     }
-    .reminders h2 { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
-    .reminders p { margin: 0 0 14px; color: var(--mist); font-size: 15px; }
-    .reminders ol { margin: 0 0 4px; padding-left: 20px; color: var(--mist); font-size: 15px; }
-    .reminders .btn { width: 100%; }
+    .rem-dot {
+      position: absolute; top: 8px; right: 7px;
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--sun); box-shadow: 0 0 0 2px var(--night);
+    }
+    .sheet {
+      width: min(100% - 24px, 30rem);
+      margin: auto auto calc(12px + var(--safe-bottom));
+      padding: 18px 18px 20px;
+      border: 1px solid var(--line); border-radius: 18px;
+      background: var(--dusk); color: var(--bone);
+    }
+    .sheet::backdrop { background: rgba(10, 12, 24, 0.6); }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .sheet h2 { margin: 0; font-size: 18px; font-weight: 700; }
+    .sheet-close { background: none; border: 0; color: var(--mist); font-size: 15px; padding: 8px 0 8px 12px; cursor: pointer; }
+    .sheet p { margin: 0 0 14px; color: var(--mist); font-size: 15px; }
+    .sheet ol { margin: 0 0 4px; padding-left: 20px; color: var(--mist); font-size: 15px; }
+    .rem-time { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 16px; }
+    .rem-time input {
+      font: inherit; font-size: 17px; color: var(--night); background: var(--bone);
+      border: 0; border-radius: 10px; padding: 8px 12px; min-height: 44px;
+    }
+    .rem-actions { display: grid; gap: 8px; }
+    .rem-actions .btn { width: 100%; }
     .status { min-height: 1.4em; margin-top: 10px; font-size: 15px; color: var(--mist); }
 
     .days .is-personal { border-style: dashed; border-color: var(--mist); }
@@ -257,13 +281,6 @@
     .btn-swap small { font-size: 13px; font-weight: 500; color: var(--mist); }
 
 
-    .demo-link {
-      display: inline-block;
-      margin-top: 22px;
-      padding: 6px 0;
-      color: var(--mist);
-      font-size: 15px;
-    }
 
     .demo {
       margin: 0 0 26px;
@@ -319,7 +336,16 @@
   <main>
     <section class="demo" id="demo" hidden aria-label="Modo demo"></section>
 
-    <h1 class="brand">the rise of the warrior</h1>
+    <header class="top">
+      <h1 class="brand">the rise of the warrior</h1>
+      <button class="rem-btn" id="rem-btn" type="button" aria-label="Lembretes" aria-haspopup="dialog">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>
+          <path d="M3.5 10h17M8 3v4M16 3v4"/>
+        </svg>
+        <span class="rem-dot" id="rem-dot" hidden></span>
+      </button>
+    </header>
 
     <nav aria-label="Dias da semana">
       <ul class="days" id="days"></ul>
@@ -337,13 +363,16 @@
       <div id="finished"></div>
     </section>
 
-    <section class="reminders" id="reminders" aria-labelledby="rem-title">
-      <h2 id="rem-title">Lembretes</h2>
-      <div id="rem-body"></div>
-      <div class="status" id="rem-status" role="status"></div>
-      <a class="demo-link" id="demo-link" href="?demo=1" hidden>Abrir modo demo</a>
-    </section>
   </main>
-  <script type="module" src="app.js?v=13"></script>
+
+  <dialog class="sheet" id="rem-dialog" aria-labelledby="rem-title">
+    <div class="sheet-head">
+      <h2 id="rem-title">Lembretes</h2>
+      <button class="sheet-close" id="rem-close" type="button">Fechar</button>
+    </div>
+    <div id="rem-body"></div>
+    <div class="status" id="rem-status" role="status"></div>
+  </dialog>
+  <script type="module" src="app.js?v=14"></script>
 </body>
 </html>
