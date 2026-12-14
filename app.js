@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=20";
+import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=21";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -384,25 +384,21 @@ function setOverride(date, value) {
   saveState(st);
 }
 
-// Com quem trocar: o próximo treino de casa do tipo oposto (força por cardio e vice-versa).
+// Trocar por outro treino: sempre da mesma categoria. Força troca por outra estrutura de força,
+// cardio por outro cardio. Cada toque passa para a próxima variação da lista.
+const VARIANTS = { forca: ["F", "G", "H", "I"], cardio: ["C", "E", "B"] };
+
 function swapTarget(entry) {
-  const st = state();
-  // Treino de força que entrou porque a pessoa ficou dois dias parada: trocar volta ao leve.
-  if (entry.item.rested) return { k: entry.item.k, id: entry.item.rested.from, rested: true };
-  const kind = WORKOUTS[entry.item.id].kind;
-  const options = [];
-  for (let j = entry.item.k + 1; j <= entry.item.k + 14; j++) options.push(itemAt(st, j));
-  return options.find((it) => WORKOUTS[it.id].kind !== kind) || options[0] || null;
+  const list = VARIANTS[WORKOUTS[entry.item.id].kind];
+  const id = list[(list.indexOf(entry.item.id) + 1) % list.length];
+  return { k: entry.item.k, id, rested: entry.item.rested };
 }
 
 function doSwap(entry, target) {
   const st = state();
-  if (target.rested) {
-    st.swaps[entry.item.k] = target.id;
-    return saveState(st);
-  }
   st.swaps[entry.item.k] = target.id;
-  st.swaps[target.k] = entry.item.id;
+  // Força que entrou porque a pessoa ficou dois dias parada: o leve que saiu vai para o lugar dela.
+  if (target.rested) st.swaps[target.rested.j] = target.rested.from;
   saveState(st);
 }
 
@@ -583,11 +579,6 @@ function controlsFor(entry) {
       }));
       if (entry.item.rested && !entry.done) {
         box.append(el("p", { class: "hint", text: "Você ficou dois dias sem treinar, então hoje entrou um treino de força." }));
-      }
-      // Treino pesado na véspera do box: o box tem prioridade.
-      const next = horizon().find((e) => e.date === addDays(entry.date, 1));
-      if (!entry.done && ov !== "skip" && next && next.box && clash(entry.item.id, ["pernas", "bracos", "peito", "cardio"]).length) {
-        box.append(el("p", { class: "hint", text: "Amanhã tem box. Se quiser chegar descansado, troque por outro treino." }));
       }
     }
     box.append(ov === "skip"
@@ -799,7 +790,7 @@ function shareIcon() {
 let pdfMod = null;
 
 async function pdfModule() {
-  if (!pdfMod) pdfMod = await import("./share.js?v=20");
+  if (!pdfMod) pdfMod = await import("./share.js?v=21");
   await pdfMod.load();
   return pdfMod;
 }

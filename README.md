@@ -17,5 +17,5 @@ PWA pessoal de treino. Mostra o treino do dia, etapa por etapa, com check em cad
 
 - A cada publicação, aumente o número em `CACHE` (sw.js) e o `?v=` de `app.js` (index.html) e de `plan.js` (app.js), para o iPhone não usar a versão antiga.
 - Força em casa alterna de estrutura a cada semana (`STRENGTH_ROTATION` no `plan.js`): F blocos com descanso, G EMOM, H AMRAP, I escada. Timers com `every` bipam a cada intervalo.
-- Regra do descansado (`walk`): se os dois dias de casa antes de hoje ficaram sem treino e o de hoje seria leve, entra o próximo treino de força. Não vale na véspera do box nem depois de uma troca manual. Trocar volta para o leve.
+- Regra do descansado (`walk`): se os dois dias de casa antes de hoje ficaram sem treino e o de hoje seria leve, entra o próximo treino de força. Não vale na véspera do box nem depois de uma troca manual. Trocar por outro treino troca sempre dentro da mesma categoria (`VARIANTS` no app.js).
 - Lembrete das 18h só para quem escolheu horário antes das 18h e não marcou o treino do dia.

@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "warrior-v20";
+const CACHE = "warrior-v21";
 const SHELL = ["./", "index.html", "app.js", "plan.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "share.js", "vendor/jspdf.umd.min.js", "vendor/Anybody-Regular.ttf", "vendor/Anybody-Bold.ttf", "vendor/Anybody-Display.ttf"];
 

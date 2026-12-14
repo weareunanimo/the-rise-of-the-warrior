@@ -139,7 +139,7 @@ export function walk(state, today, until) {
         const other = itemAt(state, j);
         if (kindOf(other.id) === "forca") {
           moved[j] = item.id;
-          item = { ...item, id: other.id, rested: { from: item.id } };
+          item = { ...item, id: other.id, rested: { from: item.id, j } };
           break;
         }
       }
