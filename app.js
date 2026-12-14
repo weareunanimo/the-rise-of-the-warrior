@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=17";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=18";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -712,7 +712,7 @@ function shareIcon() {
 let pdfMod = null;
 
 async function pdfModule() {
-  if (!pdfMod) pdfMod = await import("./share.js?v=17");
+  if (!pdfMod) pdfMod = await import("./share.js?v=18");
   await pdfMod.load();
   return pdfMod;
 }
@@ -897,6 +897,9 @@ async function syncSchedule() {
 
 const reminderTime = () => read("notify-time", "07:00");
 
+const remindersText = () => "Um aviso por dia no horário abaixo, com o treino do dia. Dia de box fica sem esse aviso. "
+  + "Se o horário for antes das 18h, às 18h chega outro, só se o treino ainda não estiver marcado como feito.";
+
 function remindersOn(on) {
   $("rem-dot").classList.toggle("is-on", on);
   $("rem-btn").setAttribute("aria-label", on ? `Lembretes ativos às ${reminderTime()}` : "Lembretes desligados");
@@ -988,7 +991,7 @@ async function renderReminders() {
     remindersOn(true);
     post({ subscription: sub.toJSON(), schedule: state(), time: reminderTime() }).catch(() => {});
     box.append(
-      el("p", { text: "Todo dia, no horário abaixo, com o treino do dia. Dia de box fica sem aviso." }),
+      el("p", { text: remindersText() }),
       timeField(),
       el("div", { class: "rem-actions" }, [
         el("button", { class: "btn btn-primary", type: "button", text: "Salvar horário", onclick: () => saveTime(sub) }),
@@ -1000,7 +1003,7 @@ async function renderReminders() {
 
   remindersOn(false);
   box.append(
-    el("p", { text: "Um aviso por dia com o treino do dia. Dia de box fica sem aviso." }),
+    el("p", { text: remindersText() }),
     timeField(),
     el("div", { class: "rem-actions" }, [
       el("button", { class: "btn btn-primary", type: "button", text: "Ativar lembretes", onclick: enableReminders }),

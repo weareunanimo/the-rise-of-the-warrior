@@ -122,3 +122,13 @@ export function noticeFor(state, today) {
   if (!text) return null;
   return `${DAY_NAMES[weekdayOf(today)]}. ${text}`;
 }
+
+// Texto do aviso das 18h, ou null quando o treino do dia já foi marcado como feito.
+export function eveningNoticeFor(state, today) {
+  const entry = walk(state, today, today).find((e) => e.date === today);
+  if (!entry || entry.done) return null;
+  if (entry.box) return "Foi ao box hoje? Marque no app o que vocês treinaram.";
+  const meta = META[entry.item.id];
+  if (!meta) return null;
+  return `O treino de hoje ainda não foi marcado como feito. ${meta.name}.`;
+}
