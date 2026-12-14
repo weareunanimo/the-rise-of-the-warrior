@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=18";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=19";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -106,6 +106,59 @@ const WORKOUTS = {
         v("20 heel touch", "d7QL4P3cVAo"),
       ] },
     ] },
+  G: { name: "EMOM corpo todo", kind: "forca", minutes: "25 min",
+    notice: "Força. EMOM.", steps: [
+      { ...WARMUP, time: "5 min" },
+      { title: "EMOM", time: "16 min", detail: [
+        "A cada minuto, faça o exercício daquele minuto e descanse o que sobrar. São 4 voltas.",
+        v("Minuto 1: 12 agachamentos levantando do sofá", "-XhTQV3P2G4"),
+        v("Minuto 2: 8 flexões com as mãos no sofá", "5mKAQdphXJs"),
+        v("Minuto 3: 12 elevações pélvicas", "FsJDM2QjKeM"),
+        v("Minuto 4: prancha, 30 segundos", "O2iNl4-nftQ"),
+      ], timer: { label: "EMOM de 16 minutos, bipe a cada minuto", seconds: 960, every: 60 } },
+      { title: "Fechamento", time: "4 min", detail: [
+        "2 vezes, sem pressa",
+        v("20 heel touch", "d7QL4P3cVAo"),
+        v("10 abdominais simples", "w08qG9nQZ_Q"),
+      ] },
+    ] },
+  H: { name: "AMRAP corpo todo", kind: "forca", minutes: "25 min",
+    notice: "Força. Dois AMRAPs.", steps: [
+      { ...WARMUP, time: "5 min" },
+      { title: "AMRAP de 12 minutos", time: "12 min", detail: [
+        "O máximo de voltas em 12 minutos, no seu ritmo. Anote quantas voltas fez para tentar passar da próxima vez.",
+        v("10 sentar e levantar da cadeira", "Ow_BScDOP_o"),
+        v("8 mergulhos de tríceps no sofá", "gAvstToO_hg"),
+        v("10 passadas para trás", "c8cQBUxHrt8"),
+        v("20 heel touch", "d7QL4P3cVAo"),
+      ], timer: { label: "Cronômetro de 12 minutos", seconds: 720 } },
+      { title: "Descanso", time: "2 min", detail: ["Ande pela casa e beba água."],
+        timer: { label: "Descanso de 2 minutos", seconds: 120 } },
+      { title: "AMRAP de 6 minutos", time: "6 min", detail: [
+        "Mesma ideia, mais curto",
+        v("6 subidas no sofá para cada perna", "aan-IIyLiKA"),
+        v("10 abdominais simples", "w08qG9nQZ_Q"),
+      ], timer: { label: "Cronômetro de 6 minutos", seconds: 360 } },
+    ] },
+  I: { name: "Escada corpo todo", kind: "forca", minutes: "25 min",
+    notice: "Força. Escada de repetições.", steps: [
+      { ...WARMUP, time: "5 min" },
+      { title: "Escada", time: "12 min", detail: [
+        "Faça 2 de cada exercício, depois 4, 6, 8 e 10. Descanse quando precisar. Se chegar no 10 antes dos 12 minutos, volte descendo: 8, 6, 4.",
+        v("Agachamentos levantando do sofá", "-XhTQV3P2G4"),
+        v("Flexões com as mãos no sofá", "5mKAQdphXJs"),
+        v("Elevações pélvicas", "FsJDM2QjKeM"),
+      ], timer: { label: "Cronômetro de 12 minutos", seconds: 720 } },
+      { title: "Isometria", time: "4 min", detail: [
+        "2 vezes",
+        v("Agachamento fundo parado, 20 segundos", "9SykC08Be-I"),
+        v("Prancha lateral com o cotovelo no chão, 20 segundos de cada lado", "A0RGKVDnUok"),
+      ] },
+      { title: "Finalizador", time: "4 min", detail: [
+        "4 rodadas: 40 segundos de polichinelo e 20 de descanso. O bipe marca cada minuto.",
+        v("Polichinelo", "l-60Ky-FJf4"),
+      ], timer: { label: "4 minutos, bipe a cada minuto", seconds: 240, every: 60 } },
+    ] },
   // Treinos de casa com data marcada. A data fica em FIXED, no plan.js.
   T1: { name: "Glúteo, isometria e mini workout", kind: "forca", minutes: "20 min",
     notice: "Força. Glúteo, isometria e mini workout.", steps: [
@@ -148,6 +201,9 @@ const LOADS = {
   D: ["pernas", "bracos", "peito", "core"],
   E: [],
   F: ["pernas", "bracos", "peito", "core"],
+  G: ["pernas", "peito", "bracos", "core"],
+  H: ["pernas", "bracos", "core"],
+  I: ["pernas", "peito", "bracos", "core"],
   T1: ["pernas", "core"],
 };
 
@@ -315,6 +371,8 @@ function setOverride(date, value) {
 // Com quem trocar: o próximo treino de casa do tipo oposto (força por cardio e vice-versa).
 function swapTarget(entry) {
   const st = state();
+  // Treino de força que entrou porque a pessoa ficou dois dias parada: trocar volta ao leve.
+  if (entry.item.rested) return { k: entry.item.k, id: entry.item.rested.from, rested: true };
   const kind = WORKOUTS[entry.item.id].kind;
   const options = [];
   for (let j = entry.item.k + 1; j <= entry.item.k + 14; j++) options.push(itemAt(st, j));
@@ -323,6 +381,10 @@ function swapTarget(entry) {
 
 function doSwap(entry, target) {
   const st = state();
+  if (target.rested) {
+    st.swaps[entry.item.k] = target.id;
+    return saveState(st);
+  }
   st.swaps[entry.item.k] = target.id;
   st.swaps[target.k] = entry.item.id;
   saveState(st);
@@ -418,9 +480,15 @@ function timerButton(cfg) {
     }
     stopTimer();
     const end = Date.now() + cfg.seconds * 1000;
+    let lap = 0;
     btn.classList.add("is-running");
     const tick = () => {
       const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      if (cfg.every && left > 0) {
+        const now = Math.floor((cfg.seconds - left) / cfg.every);
+        if (now > lap) beep();
+        lap = now;
+      }
       btn.textContent = left > 0 ? `${fmt(left)}  toque para parar` : "Acabou";
       if (left <= 0) {
         stopTimer();
@@ -497,6 +565,9 @@ function controlsFor(entry) {
         class: "btn btn-quiet", type: "button", text: "Trocar por outro treino",
         onclick: () => apply(() => doSwap(entry, target)),
       }));
+      if (entry.item.rested && !entry.done) {
+        box.append(el("p", { class: "hint", text: "Você ficou dois dias sem treinar, então hoje entrou um treino de força." }));
+      }
       // Treino pesado na véspera do box: o box tem prioridade.
       const next = horizon().find((e) => e.date === addDays(entry.date, 1));
       if (!entry.done && ov !== "skip" && next && next.box && clash(entry.item.id, ["pernas", "bracos", "peito", "cardio"]).length) {
@@ -712,7 +783,7 @@ function shareIcon() {
 let pdfMod = null;
 
 async function pdfModule() {
-  if (!pdfMod) pdfMod = await import("./share.js?v=18");
+  if (!pdfMod) pdfMod = await import("./share.js?v=19");
   await pdfMod.load();
   return pdfMod;
 }

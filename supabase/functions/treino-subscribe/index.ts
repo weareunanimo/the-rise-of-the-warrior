@@ -59,7 +59,7 @@ function cleanSchedule(raw: any) {
   if (!raw || typeof raw.start !== "string" || !ISO.test(raw.start)) return null;
   const swaps: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.swaps ?? {})) {
-    if (/^\d{1,5}$/.test(k) && typeof v === "string" && /^([A-F]|T\d{1,3})$/.test(v)) swaps[k] = v;
+    if (/^\d{1,5}$/.test(k) && typeof v === "string" && /^([A-Z]|T\d{1,3})$/.test(v)) swaps[k] = v;
   }
   const overrides: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.overrides ?? {})) {

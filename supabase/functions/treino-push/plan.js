@@ -18,15 +18,19 @@
 // O app guarda também box (o que foi treinado no box) e adapt (trocas automáticas).
 // O servidor ignora esses dois.
 
-// Semana base por dia da semana (0 = segunda). P = box com o personal. O resto é treino de casa.
+// Semana base por dia da semana (0 = segunda). P = box com o personal. S = força em casa, que
+// alterna de estrutura a cada semana (STRENGTH_ROTATION). O resto é treino de casa.
 // A semana atual vale a partir de `from`. Antes disso vale a anterior, para o histórico não mudar.
 export const TEMPLATES = [
-  { from: "2026-12-14", days: ["F", "C", "P", "C", "P", "E", "B"] },
+  { from: "2026-12-14", days: ["S", "C", "P", "C", "P", "E", "B"] },
   { from: "0000-01-01", days: ["A", "B", "P", "C", "P", "D", "E"] },
 ];
 
 // Na troca de semana, o que sobrou da semana antiga sai da fila e a semana nova começa do zero.
 export const RESET = "2026-12-14";
+
+// Força em casa, uma estrutura por semana: blocos com descanso, EMOM, AMRAP e escada.
+export const STRENGTH_ROTATION = ["F", "G", "H", "I"];
 
 // Treinos de casa com data marcada. Ocupam a posição da fila prevista para aquela data.
 export const FIXED = {
@@ -40,6 +44,9 @@ export const META = {
   D: { name: "Força pernas e braços", kind: "forca", notice: "Em casa. Força, pernas, braços e prancha lateral." },
   E: { name: "Caminhada longa", kind: "cardio", notice: "Em casa. Cardio, 45 minutos de caminhada." },
   F: { name: "Força corpo todo", kind: "forca", notice: "Em casa. Força corpo todo, 30 minutos." },
+  G: { name: "EMOM corpo todo", kind: "forca", notice: "Em casa. Força, EMOM de 16 minutos." },
+  H: { name: "AMRAP corpo todo", kind: "forca", notice: "Em casa. Força, dois AMRAPs." },
+  I: { name: "Escada corpo todo", kind: "forca", notice: "Em casa. Força, escada de repetições." },
   T1: { name: "Glúteo, isometria e mini workout", kind: "forca", notice: "Em casa. Força, glúteo, isometria e mini workout." },
 };
 
@@ -82,31 +89,61 @@ function firstSlotFrom(start, iso) {
   return k;
 }
 
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+
+function planFor(iso) {
+  const id = templateFor(iso)[weekdayOf(iso)];
+  if (id !== "S") return id;
+  const week = Math.floor(daysBetween(RESET, iso) / 7);
+  return STRENGTH_ROTATION[((week % STRENGTH_ROTATION.length) + STRENGTH_ROTATION.length) % STRENGTH_ROTATION.length];
+}
+
 // Treino de casa na posição k da fila.
 export function itemAt(state, k) {
   const planned = slotDate(state.start, k);
-  const id = (state.swaps && state.swaps[k]) || FIXED[planned] || templateFor(planned)[weekdayOf(planned)];
+  const id = (state.swaps && state.swaps[k]) || FIXED[planned] || planFor(planned);
   return { k, id, planned };
 }
+
+const kindOf = (id) => (META[id] ? META[id].kind : "forca");
 
 // Percorre os dias de state.start até `until` e diz o que cai em cada um.
 // Dia de box: { box: true }. Dia de casa: { item } com o próximo treino da fila.
 // Dias passados: o treino de casa só sai da fila se foi concluído. Hoje e futuro: projeção,
 // supondo que cada treino será feito no dia em que aparece.
+//
+// Descansado: se os dois dias de casa anteriores a hoje ficaram sem treino e o de hoje seria
+// leve, hoje entra o próximo treino de força e o leve vai para o lugar dele (item.rested).
+// Não vale na véspera do box, nem quando a pessoa já trocou o treino de hoje.
 export function walk(state, today, until) {
   const days = [];
   const overrides = state.overrides || {};
   const completed = state.completed || {};
+  const isBox = (d) => overrides[d] === "personal" || (overrides[d] !== "skip" && isBoxPlanned(d));
+  const moved = {}; // posição -> treino que foi para lá pela regra do descansado
   let q = 0;
   for (let d = state.start; d <= until; d = addDays(d, 1)) {
     if (d === RESET && state.start < RESET) q = Math.max(q, firstSlotFrom(state.start, RESET));
     const when = d < today ? "past" : d === today ? "today" : "future";
-    const ov = overrides[d];
-    if (ov === "personal" || (ov !== "skip" && isBoxPlanned(d))) {
+    if (isBox(d)) {
       days.push({ date: d, when, box: true, item: null, done: completed[d] === "box" || completed[d] === "extra" });
       continue;
     }
-    const item = itemAt(state, q);
+    let item = itemAt(state, q);
+    if (moved[q]) item = { ...item, id: moved[q] };
+    const [a, b] = days.slice(-2);
+    const rested = when === "today" && a && b && !a.box && !b.box && !a.done && !b.done
+      && !(state.swaps && state.swaps[q]) && kindOf(item.id) === "cardio" && !isBox(addDays(d, 1));
+    if (rested) {
+      for (let j = q + 1; j <= q + 10; j++) {
+        const other = itemAt(state, j);
+        if (kindOf(other.id) === "forca") {
+          moved[j] = item.id;
+          item = { ...item, id: other.id, rested: { from: item.id } };
+          break;
+        }
+      }
+    }
     const done = completed[d] === q;
     if (when !== "past" || done) q++;
     days.push({ date: d, when, box: false, item, done });
