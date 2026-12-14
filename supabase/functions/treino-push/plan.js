@@ -39,7 +39,7 @@ export const META = {
   C: { name: "Caminhada forte", kind: "cardio", notice: "Em casa. Cardio, 40 minutos de caminhada forte." },
   D: { name: "Força pernas e braços", kind: "forca", notice: "Em casa. Força, pernas, braços e prancha lateral." },
   E: { name: "Caminhada longa", kind: "cardio", notice: "Em casa. Cardio, 45 minutos de caminhada." },
-  F: { name: "Força corpo todo", kind: "forca", notice: "Em casa. Força, corpo todo, 30 minutos." },
+  F: { name: "Força corpo todo", kind: "forca", notice: "Em casa. Força corpo todo, 30 minutos." },
   T1: { name: "Glúteo, isometria e mini workout", kind: "forca", notice: "Em casa. Força, glúteo, isometria e mini workout." },
 };
 
