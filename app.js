@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=19";
+import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=20";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -266,23 +266,39 @@ function write(key, value) {
 
 // Estado da fila. Na primeira vez, a fila começa no dia em que o app foi aberto.
 // Dados de exemplo da demonstração: 3 dias feitos, 1 parcial e ontem sem treino.
+// Versão dos dados de exemplo. Ao mudar a lógica do app, subir o número para quem já abriu
+// a demonstração receber dados novos em vez dos antigos.
+const SEED_VERSION = 2;
+
+// Demonstração para o coach: 6 dias de uso. Box feito e com o que foi treinado marcado,
+// treinos de casa feitos, um parcial e um dia sem treino.
 function seedCoach() {
-  const st = { start: addDays(realToday(), -5), swaps: {}, overrides: {}, completed: {}, box: {}, adapt: {} };
-  const plan = ["done", "done", "done", "partial", "miss"];
-  plan.forEach((action, i) => {
+  const st = { start: addDays(realToday(), -6), swaps: {}, overrides: {}, completed: {}, box: {}, adapt: {} };
+  const homePlan = ["done", "done", "partial", "done", "miss"];
+  const boxTags = [["pernas", "core"], ["bracos", "peito", "cardio"]];
+  let home = 0;
+  let boxes = 0;
+  for (let i = 0; i < 6; i++) {
     const d = addDays(st.start, i);
     const entry = walk(st, d, d).find((e) => e.date === d);
     const content = contentFor(entry);
+    const action = entry.box ? "done" : homePlan[home++ % homePlan.length];
     if (action === "done") {
       write(`prog:${d}:${content.key}`, content.steps.map((_, n) => n));
       st.completed[d] = entry.box ? "box" : entry.item.k;
-      if (entry.box) st.box[d] = ["pernas", "core"];
+      if (entry.box) st.box[d] = boxTags[boxes++ % boxTags.length];
     } else if (action === "partial") {
       write(`prog:${d}:${content.key}`, content.steps.length > 2 ? [0, 1] : [0]);
     }
-  });
+  }
   write("state", st);
   return st;
+}
+
+// Dados de demo de uma versão antiga do app são apagados.
+if (DEMO && read("seed", 0) !== SEED_VERSION) {
+  Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
+  write("seed", SEED_VERSION);
 }
 
 function state() {
@@ -783,7 +799,7 @@ function shareIcon() {
 let pdfMod = null;
 
 async function pdfModule() {
-  if (!pdfMod) pdfMod = await import("./share.js?v=19");
+  if (!pdfMod) pdfMod = await import("./share.js?v=20");
   await pdfMod.load();
   return pdfMod;
 }
@@ -1110,19 +1126,26 @@ function renderDemoBar() {
     selectDay(today());
   };
 
+  const todayEntry = walk(state(), today(), today()).find((e) => e.date === today());
+  const tip = todayEntry && todayEntry.box
+    ? "Para testar o registro do box, marque hoje o que foi treinado. Se o treino de amanhã repetir o mesmo músculo, o app troca por um leve."
+    : "Para testar o registro do box, toque em Hoje treinei no box e marque o que foi treinado. Se o treino de amanhã repetir o mesmo músculo, o app troca por um leve.";
   bar.append(
     el("p", { class: "demo-title", text: COACH
-      ? "Demonstração com 5 dias de uso de exemplo. Pode tocar em tudo, nada é salvo de verdade."
+      ? "Demonstração com 6 dias de uso de exemplo. Pode tocar em tudo, nada é salvo de verdade."
       : "Modo demo. Nada aqui mexe nos seus treinos de verdade." }),
     el("p", { class: "demo-row", text: `Hoje no demo é ${dayName(today()).toLowerCase()}, ${shortDate(today())}.` }),
+    COACH ? el("p", { class: "demo-row", text: tip }) : null,
     el("div", { class: COACH ? "demo-actions is-coach" : "demo-actions" }, [
       el("button", { class: "btn btn-quiet", type: "button", text: "Avançar um dia", onclick: () => moveDay(1) }),
       COACH ? null : el("button", { class: "btn btn-quiet", type: "button", text: "Voltar um dia", disabled: today() <= state().start ? "disabled" : null, onclick: () => moveDay(-1) }),
-      el("button", { class: "btn btn-quiet", type: "button", text: "Simular notificação das 7h", onclick: simulateNotice }),
+      el("button", { class: "btn btn-quiet", type: "button", text: "Simular notificação das 7h", onclick: () => simulateNotice("morning") }),
+      el("button", { class: "btn btn-quiet", type: "button", text: "Simular notificação das 18h", onclick: () => simulateNotice("evening") }),
       el("button", {
         class: "btn btn-quiet", type: "button", text: COACH ? "Recomeçar demonstração" : "Zerar demo",
         onclick: () => {
           Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
+          write("seed", SEED_VERSION);
           $("demo-notice").replaceChildren();
           renderDemoBar();
           selectDay(today());
@@ -1134,12 +1157,14 @@ function renderDemoBar() {
   );
 }
 
-function simulateNotice() {
+function simulateNotice(kind) {
   const box = $("demo-notice");
   box.replaceChildren();
-  const text = noticeFor(state(), today());
+  const text = kind === "evening" ? eveningNoticeFor(state(), today()) : noticeFor(state(), today());
   if (!text) {
-    box.append(el("p", { class: "flash", text: "Hoje às 7h não chega notificação, porque é dia de treino no box." }));
+    box.append(el("p", { class: "flash", text: kind === "evening"
+      ? "Hoje às 18h não chega notificação, porque o treino do dia já está marcado como feito."
+      : "Hoje às 7h não chega notificação, porque é dia de treino no box." }));
     return;
   }
   box.append(el("button", {
