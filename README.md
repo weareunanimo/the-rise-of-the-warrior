@@ -4,8 +4,9 @@ PWA pessoal de treino. Mostra o treino do dia, etapa por etapa, com check em cad
 
 - Publicado no GitHub Pages, na raiz deste repositório.
 - Cada treino de casa é só força/core/HIIT ou só caminhada/corrida, de 30 a 45 minutos.
-- Os treinos formam uma fila contínua (lógica em `plan.js`, o mesmo arquivo no app e na função `treino-push`). Cada dia mostra o próximo treino não feito; se não for feito, ele aparece no dia seguinte e tudo anda um dia. Ordem base por dia da semana em `TEMPLATE`, com personal na quarta e na sexta.
-- Treinei com o personal num dia de treino de casa puxa o próximo personal da fila para aquele dia. Trocar treino troca, com um toque, pelo próximo treino de casa do tipo oposto.
+- O box é fixo no calendário (quarta e sexta, em `TEMPLATES` no `plan.js`, o mesmo arquivo no app e na função `treino-push`). Os treinos de casa formam uma fila contínua nos outros dias: se um não for feito, aparece no próximo dia de casa. Em `RESET` o que sobrou da semana antiga saiu da fila.
+- Treinei no box num dia de casa vira dia de box e o treino de casa anda. Não fui ao box vira dia de casa. Trocar treino troca, com um toque, pelo próximo treino de casa do tipo oposto. No box, a pessoa marca o que treinou (`BOX_TAGS`); se o treino de casa do dia seguinte repete o mesmo grupo (`LOADS`), o app troca por um leve e guarda a troca em `adapt` para desfazer.
+- O ícone de compartilhar no topo do treino gera um PDF (`share.js`, jsPDF e a fonte Anybody em `vendor/`) com o treino, o contexto do box e a semana, para mandar ao personal.
 - Só existem dois tipos de treino: em casa ou no box (P, com o personal, sem lembrete). Os PDFs que o personal escreve são treinos de casa: passos em `WORKOUTS` (app.js, ids T1, T2...), resumo em `META` e data em `FIXED` (plan.js).
 - Lembretes por Web Push no horário escolhido no ícone de calendário do topo (padrão 7h, horário de Brasília). O pg_cron chama `treino-push` a cada 15 minutos e cada aparelho recebe um aviso por dia. O app manda a fila e o que foi feito ao servidor, que calcula o treino do dia com o mesmo `plan.js`. Personal presencial sem PDF não gera aviso.
 - Demonstração para mostrar o app em `?demo=coach`, já com 5 dias de uso de exemplo contados a partir do dia em que é aberta (guardada separada de tudo).

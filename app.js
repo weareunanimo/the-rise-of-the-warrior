@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=16";
+import { walk, itemAt, noticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=17";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -23,7 +23,8 @@ const WARMUP = { title: "Aquecimento", detail: [
 ] };
 const WALK_VIDEO = "DoPDU149KvU";
 
-// Os 5 treinos de casa, na ordem da semana. Eles ocupam os dias sem personal.
+// Treinos de casa. A semana fica em TEMPLATES, no plan.js. A e D são da semana antiga
+// e continuam aqui para o histórico e para as trocas.
 // kind separa força, core e HIIT de caminhada e corrida. Nunca os dois no mesmo treino.
 const WORKOUTS = {
   A: { name: "Força pernas e glúteo", kind: "forca", minutes: "30 min",
@@ -87,6 +88,24 @@ const WORKOUTS = {
         "Dá para conversar. Se sobrar fôlego, acelera nos últimos 10 minutos",
       ], timer: { label: "Cronômetro de 45 minutos", seconds: 2700 } },
     ] },
+  F: { name: "Força corpo todo", kind: "forca", minutes: "30 min",
+    notice: "Força. Corpo todo.", steps: [
+      { ...WARMUP, time: "5 min" },
+      { title: "Pernas e glúteo", time: "9 min", detail: [
+        "3 rounds, com 1 minuto de descanso entre eles",
+        v("15 agachamentos levantando do sofá", "-XhTQV3P2G4"),
+        v("12 elevações pélvicas", "FsJDM2QjKeM"),
+      ], timer: REST },
+      { title: "Peito e braços", time: "8 min", detail: [
+        "3 rounds, com 1 minuto de descanso entre eles",
+        v("8 a 10 flexões com as mãos no sofá", "5mKAQdphXJs"),
+        v("10 mergulhos de tríceps no sofá", "gAvstToO_hg"),
+      ], timer: REST },
+      { title: "Core", time: "4 min", detail: [
+        v("Prancha, 3 vezes 30 segundos, com 30 segundos de descanso", "O2iNl4-nftQ"),
+        v("20 heel touch", "d7QL4P3cVAo"),
+      ] },
+    ] },
   // Treinos de casa com data marcada. A data fica em FIXED, no plan.js.
   T1: { name: "Glúteo, isometria e mini workout", kind: "forca", minutes: "20 min",
     notice: "Força. Glúteo, isometria e mini workout.", steps: [
@@ -111,6 +130,29 @@ const WORKOUTS = {
 const PERSONAL = { name: "Treino no box", steps: [
   { title: "Treino no box", detail: ["Com o personal, no box de CrossFit."] },
 ] };
+
+// O que dá para marcar que foi treinado no box.
+const BOX_TAGS = [
+  ["pernas", "Pernas e glúteo"],
+  ["bracos", "Braços e ombros"],
+  ["peito", "Peito e costas"],
+  ["core", "Abdômen e core"],
+  ["cardio", "Cardio intenso"],
+];
+
+// O que cada treino de casa cansa. Caminhada não entra: é leve e ajuda a recuperar.
+const LOADS = {
+  A: ["pernas", "core"],
+  B: ["pernas", "cardio"],
+  C: [],
+  D: ["pernas", "bracos", "peito", "core"],
+  E: [],
+  F: ["pernas", "bracos", "peito", "core"],
+  T1: ["pernas", "core"],
+};
+
+// Grupos que o treino de casa repetiria logo depois do box. Core aguenta dias seguidos e fica de fora.
+const clash = (id, tags) => (LOADS[id] || ["pernas"]).filter((t) => t !== "core" && tags.includes(t));
 
 
 // ---------- datas ----------
@@ -169,7 +211,7 @@ function write(key, value) {
 // Estado da fila. Na primeira vez, a fila começa no dia em que o app foi aberto.
 // Dados de exemplo da demonstração: 3 dias feitos, 1 parcial e ontem sem treino.
 function seedCoach() {
-  const st = { start: addDays(realToday(), -5), swaps: {}, overrides: {}, completed: {} };
+  const st = { start: addDays(realToday(), -5), swaps: {}, overrides: {}, completed: {}, box: {}, adapt: {} };
   const plan = ["done", "done", "done", "partial", "miss"];
   plan.forEach((action, i) => {
     const d = addDays(st.start, i);
@@ -177,7 +219,8 @@ function seedCoach() {
     const content = contentFor(entry);
     if (action === "done") {
       write(`prog:${d}:${content.key}`, content.steps.map((_, n) => n));
-      st.completed[d] = entry.item.k;
+      st.completed[d] = entry.box ? "box" : entry.item.k;
+      if (entry.box) st.box[d] = ["pernas", "core"];
     } else if (action === "partial") {
       write(`prog:${d}:${content.key}`, content.steps.length > 2 ? [0, 1] : [0]);
     }
@@ -188,9 +231,9 @@ function seedCoach() {
 
 function state() {
   const s = read("state", null);
-  if (s && typeof s.start === "string") return { swaps: {}, overrides: {}, completed: {}, ...s };
+  if (s && typeof s.start === "string") return { swaps: {}, overrides: {}, completed: {}, box: {}, adapt: {}, ...s };
   if (COACH) return seedCoach();
-  const fresh = { start: realToday(), swaps: {}, overrides: {}, completed: {} };
+  const fresh = { start: realToday(), swaps: {}, overrides: {}, completed: {}, box: {}, adapt: {} };
   write("state", fresh);
   return fresh;
 }
@@ -222,10 +265,8 @@ function entryFor(date) {
 // O que mostrar num dia: passos, nome e chave de progresso.
 function contentFor(entry) {
   if (entry.before) return { key: null, name: "Antes de começar", steps: [] };
-  if (entry.extra) return { key: `x:${entry.date}`, ...PERSONAL };
-  const { id, k } = entry.item;
-  if (id === "P") return { key: `q:${k}`, ...PERSONAL };
-  return { key: `q:${k}`, ...WORKOUTS[id] };
+  if (entry.box) return { key: `b:${entry.date}`, ...PERSONAL };
+  return { key: `q:${entry.item.k}`, ...WORKOUTS[entry.item.id] };
 }
 
 // Progresso das etapas é por dia: um treino que fica para o dia seguinte começa do zero lá.
@@ -237,13 +278,13 @@ function readProgress(entry, content) {
 }
 const writeProgress = (entry, content, done) => write(`prog:${entry.date}:${content.key}`, done);
 
-const isPersonal = (entry) => !entry.before && (entry.extra || entry.item.id === "P");
+const isPersonal = (entry) => !entry.before && entry.box;
 
 // Quando todas as etapas de hoje estão feitas, o treino sai da fila.
 function updateCompletion(entry, content) {
   const st = state();
   const complete = readProgress(entry, content).length === content.steps.length;
-  const mark = entry.extra ? "extra" : entry.item.k;
+  const mark = entry.box ? "box" : entry.item.k;
   if (complete) st.completed[entry.date] = mark;
   else if (st.completed[entry.date] === mark) delete st.completed[entry.date];
   saveState(st);
@@ -276,10 +317,7 @@ function swapTarget(entry) {
   const st = state();
   const kind = WORKOUTS[entry.item.id].kind;
   const options = [];
-  for (let j = entry.item.k + 1; j <= entry.item.k + 14; j++) {
-    const it = itemAt(st, j);
-    if (it.id !== "P") options.push(it);
-  }
+  for (let j = entry.item.k + 1; j <= entry.item.k + 14; j++) options.push(itemAt(st, j));
   return options.find((it) => WORKOUTS[it.id].kind !== kind) || options[0] || null;
 }
 
@@ -421,9 +459,9 @@ function detailItem(d) {
 
 // Linha pequena embaixo do nome do treino.
 function metaFor(entry, content, done) {
-  const box = entry.extra || entry.item.id === "P";
-  const where = box ? "No box, com o personal" : "Em casa";
+  const where = entry.box ? "No box, com o personal" : "Em casa";
   const time = content.minutes ? `, ${content.minutes}` : "";
+  if (entry.box && entry.when === "past" && !entry.done) return "Sem registro. Se você foi, marque abaixo o que treinou.";
   if (entry.when === "past") {
     if (entry.done) return `${where}. Feito.`;
     return `Parcial, ${done.length} de ${content.steps.length} etapas. Passou para o dia seguinte.`;
@@ -448,9 +486,9 @@ function controlsFor(entry) {
   };
   const link = (text, fn) => el("button", { class: "btn-link", type: "button", text, onclick: () => apply(fn) });
 
-  if (entry.extra || ov === "personal") {
+  if (ov === "personal") {
     box.append(link("Desfazer, não treinei no box", () => setOverride(entry.date, null)));
-  } else if (entry.item.id === "P") {
+  } else if (entry.box) {
     box.append(link(isToday ? "Hoje não fui ao box" : "Neste dia não vou ao box", () => setOverride(entry.date, "skip")));
   } else {
     const target = swapTarget(entry);
@@ -459,6 +497,11 @@ function controlsFor(entry) {
         class: "btn btn-quiet", type: "button", text: "Trocar por outro treino",
         onclick: () => apply(() => doSwap(entry, target)),
       }));
+      // Treino pesado na véspera do box: o box tem prioridade.
+      const next = horizon().find((e) => e.date === addDays(entry.date, 1));
+      if (!entry.done && ov !== "skip" && next && next.box && clash(entry.item.id, ["pernas", "bracos", "peito", "cardio"]).length) {
+        box.append(el("p", { class: "hint", text: "Amanhã tem box. Se quiser chegar descansado, troque por outro treino." }));
+      }
     }
     box.append(ov === "skip"
       ? link("Desfazer, o box volta para este dia", () => setOverride(entry.date, null))
@@ -477,7 +520,8 @@ function renderSteps() {
   const done = readProgress(entry, content);
   const editable = entry.when === "today" && !entry.before;
   const current = editable ? content.steps.findIndex((_, i) => !done.includes(i)) : -2;
-  const missed = entry.when === "past" && !entry.done && !entry.before && done.length === 0;
+  const missed = entry.when === "past" && !entry.done && !entry.before && !entry.box && done.length === 0;
+  const shareable = !entry.before && !missed && !entry.box;
 
   $("day-name").textContent = dayName(entry.date);
 
@@ -495,8 +539,15 @@ function renderSteps() {
     );
   } else {
     head.append(
-      el("h3", { class: "workout-name", text: content.name }),
+      el("div", { class: "head-row" }, [
+        el("h3", { class: "workout-name", text: content.name }),
+        shareable ? el("button", {
+          class: "share", type: "button", "aria-label": "Compartilhar este treino em PDF",
+          onclick: () => shareWorkout(entry, content),
+        }, shareIcon()) : null,
+      ]),
       el("p", { class: "workout-meta", text: metaFor(entry, content, done) }),
+      el("div", { id: "share-note", "aria-live": "polite" }),
     );
   }
   $("workout").classList.toggle("is-rest", entry.before || missed);
@@ -548,6 +599,7 @@ function renderSteps() {
 
   const fin = $("finished");
   fin.replaceChildren();
+  if (entry.box && entry.when !== "future") fin.append(boxTagsBlock(entry, content));
   if (editable && content.steps.length && current === -1) {
     fin.append(el("div", { class: "finished" }, [
       el("h3", { text: "Treino de hoje concluído." }),
@@ -562,6 +614,210 @@ function renderSteps() {
   flash = "";
 
   renderDays(entries);
+}
+
+// ---------- o que foi treinado no box ----------
+
+let boxFlash = "";
+
+function boxTagsBlock(entry, content) {
+  const tags = state().box[entry.date] || [];
+  const block = el("fieldset", { class: "box-tags" }, [
+    el("legend", { text: "O que vocês treinaram?" }),
+    el("p", { class: "box-tags-help", text: "O app usa isso para ajustar o treino do dia seguinte." }),
+    el("div", { class: "chips" }, BOX_TAGS.map(([tag, label]) => el("button", {
+      class: "chip", type: "button", "aria-pressed": String(tags.includes(tag)), text: label,
+      onclick: () => toggleBoxTag(entry, content, tag),
+    }))),
+  ]);
+  if (boxFlash) block.append(el("p", { class: "flash", role: "status", text: boxFlash }));
+  boxFlash = "";
+  return block;
+}
+
+function toggleBoxTag(entry, content, tag) {
+  const st = state();
+  const tags = new Set(st.box[entry.date] || []);
+  if (tags.has(tag)) tags.delete(tag);
+  else tags.add(tag);
+  if (tags.size) st.box[entry.date] = BOX_TAGS.map(([t]) => t).filter((t) => tags.has(t));
+  else delete st.box[entry.date];
+  write("state", st);
+  // Marcar o que treinou já conta como box feito.
+  if (tags.size && !entry.done) {
+    writeProgress(entry, content, content.steps.map((_, n) => n));
+    updateCompletion(entry, content);
+  }
+  boxFlash = adaptAfterBox(entry.date);
+  renderSteps();
+}
+
+// Se o treino de casa do dia seguinte repete o que foi feito no box, troca por um treino leve
+// da fila e o treino original anda para a frente. A troca fica anotada para poder ser desfeita.
+function adaptAfterBox(date) {
+  const st = state();
+  const had = st.adapt[date];
+  if (had) {
+    for (const [k, val] of had.restore) {
+      if (val === null) delete st.swaps[k];
+      else st.swaps[k] = val;
+    }
+    delete st.adapt[date];
+  }
+  const tags = st.box[date] || [];
+  const nextDay = addDays(date, 1);
+  const next = walk(st, today(), nextDay).find((e) => e.date === nextDay);
+  let msg = had ? "Desfiz a troca do dia seguinte." : "";
+
+  const fresh = next && !next.box && next.when !== "past" && !next.done
+    && readProgress(next, contentFor(next)).length === 0;
+  if (fresh && clash(next.item.id, tags).length) {
+    let target = null;
+    for (let j = next.item.k + 1; j <= next.item.k + 14 && !target; j++) {
+      const it = itemAt(st, j);
+      if (clash(it.id, tags).length === 0) target = it;
+    }
+    if (target) {
+      const k = next.item.k;
+      st.adapt[date] = { restore: [[k, st.swaps[k] ?? null], [target.k, st.swaps[target.k] ?? null]] };
+      st.swaps[k] = target.id;
+      st.swaps[target.k] = next.item.id;
+      const moved = walk(st, today(), addDays(nextDay, 30)).find((e) => !e.box && e.item.k === target.k);
+      const was = WORKOUTS[next.item.id].name;
+      const when = nextDay === today() ? "Hoje" : nextDay === addDays(today(), 1) ? "Amanhã" : dayName(nextDay);
+      msg = `${when} seria ${was}. Para não repetir o mesmo músculo em seguida, troquei por ${WORKOUTS[target.id].name}.`
+        + (moved ? ` ${was} passou para ${dayName(moved.date).toLowerCase()}, ${shortDate(moved.date)}.` : "");
+    }
+  }
+  saveState(st);
+  return msg;
+}
+
+// ---------- compartilhar em PDF ----------
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function shareIcon() {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of ["M12 3v12", "M7.5 7.5 12 3l4.5 4.5", "M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"]) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+let pdfMod = null;
+
+async function pdfModule() {
+  if (!pdfMod) pdfMod = await import("./share.js?v=17");
+  await pdfMod.load();
+  return pdfMod;
+}
+
+// Deixa o PDF pronto em segundo plano, para o toque abrir o compartilhamento na hora.
+function preparePdf() {
+  setTimeout(() => pdfModule().catch(() => {}), 1500);
+}
+
+const strip = (d) => (typeof d === "string" ? d : d.text);
+
+function pdfData(entry, content) {
+  const st = state();
+  const all = walk(st, today(), addDays(entry.date, 14));
+  const byDate = Object.fromEntries(all.map((e) => [e.date, e]));
+  const nameOf = (e) => (!e ? "" : e.box ? "Box, com o personal" : WORKOUTS[e.item.id].name);
+  const labelOf = (tags) => tags.map((t) => BOX_TAGS.find(([x]) => x === t)[1].toLowerCase()).join(", ");
+
+  const context = [];
+  for (let i = 1; i <= 3; i++) {
+    const d = addDays(entry.date, -i);
+    const e = byDate[d];
+    if (e && e.box) {
+      const tags = st.box[d] || [];
+      const when = i === 1 ? "Ontem" : `${dayName(d)}, ${shortDate(d)}`;
+      context.push(tags.length ? `${when} teve box. Treinou ${labelOf(tags)}.` : `${when} teve box.`);
+      break;
+    }
+  }
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(entry.date, i);
+    if (byDate[d] && byDate[d].box) {
+      context.push(i === 1 ? "Amanhã tem box." : `Próximo box: ${dayName(d).toLowerCase()}, ${shortDate(d)}.`);
+      break;
+    }
+  }
+
+  const monday = addDays(entry.date, -weekdayOf(entry.date));
+  const week = DAY_KEYS.map((key, i) => {
+    const d = addDays(monday, i);
+    const e = byDate[d];
+    return {
+      label: `${key === "sab" ? "sáb" : key} ${shortDate(d)}`,
+      name: nameOf(e) || "Antes de começar",
+      box: Boolean(e && e.box),
+      current: d === entry.date,
+    };
+  });
+
+  return {
+    dayLabel: `${dayName(entry.date)}, ${shortDate(entry.date)}`,
+    name: content.name,
+    meta: `Em casa, ${content.minutes}`,
+    steps: content.steps.map((s) => ({
+      title: s.title,
+      time: s.time,
+      detail: s.detail.map(strip),
+    })),
+    context,
+    week,
+    footer: `Gerado no app the rise of the warrior em ${shortDate(realToday())}/${realToday().slice(0, 4)}.`,
+  };
+}
+
+function shareNote(children) {
+  const box = $("share-note");
+  if (box) box.replaceChildren(...[].concat(children));
+}
+
+async function sendFile(file, title) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title });
+      shareNote([]);
+    } catch (e) {
+      if (e.name === "AbortError") return shareNote([]);
+      // O iPhone às vezes exige um toque novo depois de gerar o arquivo.
+      shareNote(el("button", { class: "btn btn-quiet", type: "button", text: "Compartilhar o PDF", onclick: () => sendFile(file, title) }));
+    }
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const a = el("a", { href: url, download: file.name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  shareNote(el("p", { class: "flash", text: "PDF baixado." }));
+}
+
+async function shareWorkout(entry, content) {
+  try {
+    let mod = pdfMod && pdfMod.isReady() ? pdfMod : null;
+    if (!mod) {
+      shareNote(el("p", { class: "flash", text: "Preparando o PDF..." }));
+      mod = await pdfModule();
+    }
+    const data = pdfData(entry, content);
+    const blob = mod.buildPdf(data);
+    const file = new File([blob], `Treino ${shortDate(entry.date).replace("/", "-")}.pdf`, { type: "application/pdf" });
+    await sendFile(file, `${data.name}, ${data.dayLabel}`);
+  } catch (e) {
+    console.error(e);
+    shareNote(el("p", { class: "flash", text: "Não consegui gerar o PDF. Confira a internet e tente de novo." }));
+  }
 }
 
 function markDone(entry, content, i) {
@@ -860,3 +1116,4 @@ renderDemoBar();
 selected = dayFromUrl();
 renderSteps();
 renderReminders();
+preparePdf();

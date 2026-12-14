@@ -1,7 +1,8 @@
 "use strict";
 
-const CACHE = "warrior-v16";
-const SHELL = ["./", "index.html", "app.js", "plan.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
+const CACHE = "warrior-v17";
+const SHELL = ["./", "index.html", "app.js", "plan.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
+  "share.js", "vendor/jspdf.umd.min.js", "vendor/Anybody-Regular.ttf", "vendor/Anybody-Bold.ttf", "vendor/Anybody-Display.ttf"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

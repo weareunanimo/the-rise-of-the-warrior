@@ -134,6 +134,31 @@
     .workout.is-rest { border-style: dashed; background: transparent; }
     .workout-name { margin: 0; font-size: 20px; font-weight: 800; font-variation-settings: "wdth" 115; line-height: 1.2; }
     .workout-meta { margin: 4px 0 0; font-size: 15px; color: var(--mist); }
+    .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .share {
+      flex: none; width: 40px; height: 40px; margin: -6px -6px 0 0;
+      display: grid; place-items: center;
+      background: transparent; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+    }
+    .share svg { width: 20px; height: 20px; fill: none; stroke: var(--bone); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .share:active { background: var(--line); }
+    #share-note:empty { display: none; }
+    #share-note { margin-top: 8px; }
+    #share-note .flash { text-align: left; }
+
+    /* o que foi treinado no box */
+    .box-tags { border: 0; margin: 0; padding: 14px 0 4px; border-top: 1px solid var(--line); min-width: 0; }
+    .box-tags legend { padding: 0; font-size: 17px; font-weight: 700; float: left; width: 100%; }
+    .box-tags-help { clear: both; margin: 2px 0 12px; font-size: 14px; color: var(--mist); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      min-height: 44px; padding: 0.22em 14px 0; border-radius: 999px;
+      background: transparent; border: 1px solid var(--line); color: var(--bone);
+      font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .chip[aria-pressed="true"] { background: var(--bone); border-color: var(--bone); color: var(--night); }
+    .box-tags .flash { text-align: left; margin-top: 12px; }
+    .hint { margin: 2px 0 6px; font-size: 14px; color: var(--mist); text-align: center; }
 
     ol.steps { list-style: none; margin: 12px 0 0; padding: 0; }
     ol.steps:empty { display: none; }
@@ -393,6 +418,6 @@
     <div id="rem-body"></div>
     <div class="status" id="rem-status" role="status"></div>
   </dialog>
-  <script type="module" src="app.js?v=16"></script>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>
