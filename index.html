@@ -62,6 +62,10 @@
       letter-spacing: 0.01em;
       color: var(--mist);
     }
+    .brand-link {
+      font: inherit; color: inherit; letter-spacing: inherit;
+      background: none; border: 0; padding: 10px 0; margin: -10px 0; cursor: pointer;
+    }
     .rem-btn {
       position: relative;
       display: grid; place-items: center;
@@ -381,7 +385,7 @@
     <section class="demo" id="demo" hidden aria-label="Modo demo"></section>
 
     <header class="top">
-      <h1 class="brand">the rise of the warrior</h1>
+      <h1 class="brand"><button class="brand-link" id="home-btn" type="button" aria-label="Ir para hoje">the rise of the warrior</button></h1>
       <button class="rem-btn" id="rem-btn" type="button" aria-label="Lembretes" aria-haspopup="dialog">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/>
@@ -418,6 +422,6 @@
     <div id="rem-body"></div>
     <div class="status" id="rem-status" role="status"></div>
   </dialog>
-  <script type="module" src="app.js?v=21"></script>
+  <script type="module" src="app.js?v=22"></script>
 </body>
 </html>

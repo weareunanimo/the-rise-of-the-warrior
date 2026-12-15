@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=21";
+import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=22";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -193,22 +193,6 @@ const BOX_TAGS = [
   ["cardio", "Cardio intenso"],
 ];
 
-// O que cada treino de casa cansa. Caminhada não entra: é leve e ajuda a recuperar.
-const LOADS = {
-  A: ["pernas", "core"],
-  B: ["pernas", "cardio"],
-  C: [],
-  D: ["pernas", "bracos", "peito", "core"],
-  E: [],
-  F: ["pernas", "bracos", "peito", "core"],
-  G: ["pernas", "peito", "bracos", "core"],
-  H: ["pernas", "bracos", "core"],
-  I: ["pernas", "peito", "bracos", "core"],
-  T1: ["pernas", "core"],
-};
-
-// Grupos que o treino de casa repetiria logo depois do box. Core aguenta dias seguidos e fica de fora.
-const clash = (id, tags) => (LOADS[id] || ["pernas"]).filter((t) => t !== "core" && tags.includes(t));
 
 
 // ---------- datas ----------
@@ -268,7 +252,7 @@ function write(key, value) {
 // Dados de exemplo da demonstração: 3 dias feitos, 1 parcial e ontem sem treino.
 // Versão dos dados de exemplo. Ao mudar a lógica do app, subir o número para quem já abriu
 // a demonstração receber dados novos em vez dos antigos.
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
 
 // Demonstração para o coach: 6 dias de uso. Box feito e com o que foi treinado marcado,
 // treinos de casa feitos, um parcial e um dia sem treino.
@@ -391,14 +375,12 @@ const VARIANTS = { forca: ["F", "G", "H", "I"], cardio: ["C", "E", "B"] };
 function swapTarget(entry) {
   const list = VARIANTS[WORKOUTS[entry.item.id].kind];
   const id = list[(list.indexOf(entry.item.id) + 1) % list.length];
-  return { k: entry.item.k, id, rested: entry.item.rested };
+  return { k: entry.item.k, id };
 }
 
 function doSwap(entry, target) {
   const st = state();
   st.swaps[entry.item.k] = target.id;
-  // Força que entrou porque a pessoa ficou dois dias parada: o leve que saiu vai para o lugar dela.
-  if (target.rested) st.swaps[target.rested.j] = target.rested.from;
   saveState(st);
 }
 
@@ -571,7 +553,8 @@ function controlsFor(entry) {
   } else if (entry.box) {
     box.append(link(isToday ? "Hoje não fui ao box" : "Neste dia não vou ao box", () => setOverride(entry.date, "skip")));
   } else {
-    const target = swapTarget(entry);
+    // Trocar só vale para hoje. Os dias futuros são projeção e se rearrumam sozinhos.
+    const target = isToday ? swapTarget(entry) : null;
     if (target) {
       box.append(el("button", {
         class: "btn btn-quiet", type: "button", text: "Trocar por outro treino",
@@ -579,6 +562,12 @@ function controlsFor(entry) {
       }));
       if (entry.item.rested && !entry.done) {
         box.append(el("p", { class: "hint", text: "Você ficou dois dias sem treinar, então hoje entrou um treino de força." }));
+      }
+      if (entry.item.prebox && !entry.done) {
+        const why = entry.item.prebox.after
+          ? (isToday ? "Ontem teve box" : "No dia anterior tem box")
+          : (isToday ? "Amanhã tem box" : "No dia seguinte tem box");
+        box.append(el("p", { class: "hint", text: `${why}, então ${WORKOUTS[entry.item.prebox.from].name} ficou para depois e entrou um treino leve.` }));
       }
     }
     box.append(ov === "skip"
@@ -696,20 +685,17 @@ function renderSteps() {
 
 // ---------- o que foi treinado no box ----------
 
-let boxFlash = "";
 
 function boxTagsBlock(entry, content) {
   const tags = state().box[entry.date] || [];
   const block = el("fieldset", { class: "box-tags" }, [
     el("legend", { text: "O que vocês treinaram?" }),
-    el("p", { class: "box-tags-help", text: "O app usa isso para ajustar o treino do dia seguinte." }),
+    el("p", { class: "box-tags-help", text: "Vai junto no PDF que você manda para o personal." }),
     el("div", { class: "chips" }, BOX_TAGS.map(([tag, label]) => el("button", {
       class: "chip", type: "button", "aria-pressed": String(tags.includes(tag)), text: label,
       onclick: () => toggleBoxTag(entry, content, tag),
     }))),
   ]);
-  if (boxFlash) block.append(el("p", { class: "flash", role: "status", text: boxFlash }));
-  boxFlash = "";
   return block;
 }
 
@@ -726,49 +712,7 @@ function toggleBoxTag(entry, content, tag) {
     writeProgress(entry, content, content.steps.map((_, n) => n));
     updateCompletion(entry, content);
   }
-  boxFlash = adaptAfterBox(entry.date);
   renderSteps();
-}
-
-// Se o treino de casa do dia seguinte repete o que foi feito no box, troca por um treino leve
-// da fila e o treino original anda para a frente. A troca fica anotada para poder ser desfeita.
-function adaptAfterBox(date) {
-  const st = state();
-  const had = st.adapt[date];
-  if (had) {
-    for (const [k, val] of had.restore) {
-      if (val === null) delete st.swaps[k];
-      else st.swaps[k] = val;
-    }
-    delete st.adapt[date];
-  }
-  const tags = st.box[date] || [];
-  const nextDay = addDays(date, 1);
-  const next = walk(st, today(), nextDay).find((e) => e.date === nextDay);
-  let msg = had ? "Desfiz a troca do dia seguinte." : "";
-
-  const fresh = next && !next.box && next.when !== "past" && !next.done
-    && readProgress(next, contentFor(next)).length === 0;
-  if (fresh && clash(next.item.id, tags).length) {
-    let target = null;
-    for (let j = next.item.k + 1; j <= next.item.k + 14 && !target; j++) {
-      const it = itemAt(st, j);
-      if (clash(it.id, tags).length === 0) target = it;
-    }
-    if (target) {
-      const k = next.item.k;
-      st.adapt[date] = { restore: [[k, st.swaps[k] ?? null], [target.k, st.swaps[target.k] ?? null]] };
-      st.swaps[k] = target.id;
-      st.swaps[target.k] = next.item.id;
-      const moved = walk(st, today(), addDays(nextDay, 30)).find((e) => !e.box && e.item.k === target.k);
-      const was = WORKOUTS[next.item.id].name;
-      const when = nextDay === today() ? "Hoje" : nextDay === addDays(today(), 1) ? "Amanhã" : dayName(nextDay);
-      msg = `${when} seria ${was}. Para não repetir o mesmo músculo em seguida, troquei por ${WORKOUTS[target.id].name}.`
-        + (moved ? ` ${was} passou para ${dayName(moved.date).toLowerCase()}, ${shortDate(moved.date)}.` : "");
-    }
-  }
-  saveState(st);
-  return msg;
 }
 
 // ---------- compartilhar em PDF ----------
@@ -790,7 +734,7 @@ function shareIcon() {
 let pdfMod = null;
 
 async function pdfModule() {
-  if (!pdfMod) pdfMod = await import("./share.js?v=21");
+  if (!pdfMod) pdfMod = await import("./share.js?v=22");
   await pdfMod.load();
   return pdfMod;
 }
@@ -922,6 +866,13 @@ function selectDay(date) {
   const url = new URL(location.href);
   url.searchParams.set("dia", DAY_KEYS[weekdayOf(date)]);
   history.replaceState(null, "", url);
+}
+
+// O logo leva de volta ao dia de hoje.
+function goToday() {
+  stripScrolled = false;
+  selectDay(today());
+  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 function dayFromUrl() {
@@ -1117,10 +1068,8 @@ function renderDemoBar() {
     selectDay(today());
   };
 
-  const todayEntry = walk(state(), today(), today()).find((e) => e.date === today());
-  const tip = todayEntry && todayEntry.box
-    ? "Para testar o registro do box, marque hoje o que foi treinado. Se o treino de amanhã repetir o mesmo músculo, o app troca por um leve."
-    : "Para testar o registro do box, toque em Hoje treinei no box e marque o que foi treinado. Se o treino de amanhã repetir o mesmo músculo, o app troca por um leve.";
+  const tip = "Dia de box conta como dia forte. Na véspera e no dia seguinte o app coloca um treino leve e a força vai para outro dia. "
+    + "Use Avançar um dia para ver a fila se rearrumar.";
   bar.append(
     el("p", { class: "demo-title", text: COACH
       ? "Demonstração com 6 dias de uso de exemplo. Pode tocar em tudo, nada é salvo de verdade."
@@ -1204,6 +1153,7 @@ $("rem-dialog").addEventListener("click", (e) => {
 
 renderDemoBar();
 selected = dayFromUrl();
+$("home-btn").addEventListener("click", goToday);
 renderSteps();
 renderReminders();
 preparePdf();

@@ -108,45 +108,72 @@ export function itemAt(state, k) {
 const kindOf = (id) => (META[id] ? META[id].kind : "forca");
 
 // Percorre os dias de state.start até `until` e diz o que cai em cada um.
-// Dia de box: { box: true }. Dia de casa: { item } com o próximo treino da fila.
-// Dias passados: o treino de casa só sai da fila se foi concluído. Hoje e futuro: projeção,
-// supondo que cada treino será feito no dia em que aparece.
+// Dia de box: { box: true }. Dia de casa: { item } com um treino da fila.
 //
-// Descansado: se os dois dias de casa anteriores a hoje ficaram sem treino e o de hoje seria
-// leve, hoje entra o próximo treino de força e o leve vai para o lugar dele (item.rested).
-// Não vale na véspera do box, nem quando a pessoa já trocou o treino de hoje.
+// A fila de casa é uma lista de posições (k). Normalmente cada dia pega a primeira posição ainda
+// não usada. Dias passados: a posição só é usada se o dia foi concluído (completed guarda qual).
+// Hoje e futuro: projeção, supondo que cada treino será feito no dia em que aparece.
+//
+// Duas regras podem fazer o dia pegar uma posição mais à frente, de outro tipo. A primeira posição
+// livre continua esperando o próximo dia:
+// - Colado no box (item.prebox): o box conta como dia forte. Na véspera de um box, ou no dia
+//   seguinte a um box feito, um treino de força dá lugar ao próximo treino leve da fila.
+// - Descansado (item.rested): se os dois dias de casa anteriores a hoje ficaram sem treino e o
+//   de hoje seria leve, entra o próximo treino de força.
 export function walk(state, today, until) {
   const days = [];
   const overrides = state.overrides || {};
   const completed = state.completed || {};
   const isBox = (d) => overrides[d] === "personal" || (overrides[d] !== "skip" && isBoxPlanned(d));
-  const moved = {}; // posição -> treino que foi para lá pela regra do descansado
+  const used = new Set();
+  const free = (k) => {
+    while (used.has(k)) k++;
+    return k;
+  };
   let q = 0;
   for (let d = state.start; d <= until; d = addDays(d, 1)) {
-    if (d === RESET && state.start < RESET) q = Math.max(q, firstSlotFrom(state.start, RESET));
+    if (d === RESET && state.start < RESET) {
+      const first = firstSlotFrom(state.start, RESET);
+      for (let k = 0; k < first; k++) used.add(k);
+    }
+    q = free(q);
     const when = d < today ? "past" : d === today ? "today" : "future";
     if (isBox(d)) {
       days.push({ date: d, when, box: true, item: null, done: completed[d] === "box" || completed[d] === "extra" });
       continue;
     }
+
+    if (when === "past") {
+      const c = completed[d];
+      if (Number.isInteger(c) && c >= q && !used.has(c)) {
+        used.add(c);
+        days.push({ date: d, when, box: false, item: itemAt(state, c), done: true });
+      } else {
+        days.push({ date: d, when, box: false, item: itemAt(state, q), done: false });
+      }
+      continue;
+    }
+
     let item = itemAt(state, q);
-    if (moved[q]) item = { ...item, id: moved[q] };
+    const last = days[days.length - 1];
+    const afterBox = Boolean(last && last.box && (last.when !== "past" || last.done));
     const [a, b] = days.slice(-2);
     const rested = when === "today" && a && b && !a.box && !b.box && !a.done && !b.done
-      && !(state.swaps && state.swaps[q]) && kindOf(item.id) === "cardio" && !isBox(addDays(d, 1));
-    if (rested) {
+      && kindOf(item.id) === "cardio" && !isBox(addDays(d, 1));
+    const prebox = kindOf(item.id) === "forca" && (isBox(addDays(d, 1)) || afterBox);
+    if (rested || prebox) {
+      const want = rested ? "forca" : "cardio";
       for (let j = q + 1; j <= q + 10; j++) {
+        if (used.has(j)) continue;
         const other = itemAt(state, j);
-        if (kindOf(other.id) === "forca") {
-          moved[j] = item.id;
-          item = { ...item, id: other.id, rested: { from: item.id, j } };
+        if (kindOf(other.id) === want) {
+          item = { ...other, [rested ? "rested" : "prebox"]: { from: item.id, after: afterBox } };
           break;
         }
       }
     }
-    const done = completed[d] === q;
-    if (when !== "past" || done) q++;
-    days.push({ date: d, when, box: false, item, done });
+    used.add(item.k);
+    days.push({ date: d, when, box: false, item, done: completed[d] === item.k });
   }
   return days;
 }
