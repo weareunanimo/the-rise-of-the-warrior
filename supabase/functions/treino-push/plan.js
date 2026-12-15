@@ -13,10 +13,9 @@
 //   overrides: { "AAAA-MM-DD": "personal" | "skip" },
 //                                 personal: treinou no box num dia de casa (o treino de casa passa para o próximo dia de casa)
 //                                 skip: não foi ao box num dia de box (o dia vira dia de casa)
-//   completed: { "AAAA-MM-DD": k | "box" }   o que foi concluído naquele dia
+//   completed: { "AAAA-MM-DD": k | "box" }   posição da fila (ou o box) concluída naquele dia
 // }
-// O app guarda também box (o que foi treinado no box) e adapt (trocas automáticas).
-// O servidor ignora esses dois.
+// O app guarda também box (o que foi treinado no box), que o servidor ignora.
 
 // Semana base por dia da semana (0 = segunda). P = box com o personal. S = força em casa, que
 // alterna de estrutura a cada semana (STRENGTH_ROTATION). O resto é treino de casa.
