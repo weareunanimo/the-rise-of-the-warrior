@@ -36,18 +36,45 @@ export const FIXED = {
   "2026-12-11": "T1",
 };
 
+// title é o título da notificação do dia. Caminhada e corrida são sempre na rua.
 export const META = {
-  A: { name: "Força pernas e glúteo", kind: "forca", notice: "Em casa. Força, pernas, glúteo e prancha." },
-  B: { name: "Corrida intervalada", kind: "cardio", notice: "Em casa. Cardio, corrida intervalada." },
-  C: { name: "Caminhada forte", kind: "cardio", notice: "Em casa. Cardio, 40 minutos de caminhada forte." },
-  D: { name: "Força pernas e braços", kind: "forca", notice: "Em casa. Força, pernas, braços e prancha lateral." },
-  E: { name: "Caminhada longa", kind: "cardio", notice: "Em casa. Cardio, 45 minutos de caminhada." },
-  F: { name: "Força corpo todo", kind: "forca", notice: "Em casa. Força corpo todo, 30 minutos." },
-  G: { name: "EMOM corpo todo", kind: "forca", notice: "Em casa. Força, EMOM de 16 minutos." },
-  H: { name: "AMRAP corpo todo", kind: "forca", notice: "Em casa. Força, dois AMRAPs." },
-  I: { name: "Escada corpo todo", kind: "forca", notice: "Em casa. Força, escada de repetições." },
-  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", notice: "Em casa. Força, glúteo, isometria e mini workout." },
+  A: { name: "Força pernas e glúteo", kind: "forca", title: "Dia de força em casa" },
+  B: { name: "Corrida intervalada", kind: "cardio", title: "Dia de corrida intervalada" },
+  C: { name: "Caminhada forte", kind: "cardio", title: "Dia de caminhada forte" },
+  D: { name: "Força pernas e braços", kind: "forca", title: "Dia de força em casa" },
+  E: { name: "Caminhada longa", kind: "cardio", title: "Dia de caminhada longa" },
+  F: { name: "Força corpo todo", kind: "forca", title: "Dia de força em casa" },
+  G: { name: "EMOM corpo todo", kind: "forca", title: "Dia de EMOM em casa" },
+  H: { name: "AMRAP corpo todo", kind: "forca", title: "Dia de AMRAP em casa" },
+  I: { name: "Escada corpo todo", kind: "forca", title: "Dia de escada em casa" },
+  T1: { name: "Glúteo, isometria e mini workout", kind: "forca", title: "Dia de força em casa" },
 };
+
+// Uma frase sorteada vai no corpo de cada notificação.
+export const PHRASES = [
+  "Feito é melhor que perfeito.",
+  "Um dia de cada vez.",
+  "Constância vence intensidade.",
+  "Começa pelos primeiros 5 minutos.",
+  "Ninguém se arrepende de ter treinado.",
+  "Pequeno hoje, grande daqui a um mês.",
+  "Quem aparece todo dia chega.",
+  "Bota o tênis. O resto vem.",
+  "Hoje conta.",
+  "Vai no seu ritmo, mas vai.",
+  "Cada passo soma.",
+  "Respira fundo e começa.",
+  "Melhor meia sessão do que nenhuma.",
+  "O guerreiro acorda e vai.",
+  "Força não se ganha sentado.",
+  "Seu eu de março agradece.",
+  "Não precisa de vontade, só de começar.",
+  "Mais um tijolo na parede.",
+  "Devagar também é para a frente.",
+  "Disciplina é lembrar o que você quer.",
+];
+const phrase = () => PHRASES[Math.floor(Math.random() * PHRASES.length)];
+
 
 export const DAY_NAMES = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 export const DAY_KEYS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
@@ -177,21 +204,21 @@ export function walk(state, today, until) {
   return days;
 }
 
-// Texto do lembrete do dia, ou null quando não deve avisar (dia de box).
+// Notificação do horário escolhido: { title, body }, ou null em dia de box (não avisa).
 export function noticeFor(state, today) {
   const entry = walk(state, today, today).find((e) => e.date === today);
   if (!entry || entry.box) return null;
-  const text = META[entry.item.id] && META[entry.item.id].notice;
-  if (!text) return null;
-  return `${DAY_NAMES[weekdayOf(today)]}. ${text}`;
+  const meta = META[entry.item.id];
+  if (!meta) return null;
+  return { title: meta.title, body: phrase() };
 }
 
-// Texto do aviso das 18h, ou null quando o treino do dia já foi marcado como feito.
+// Notificação das 18h: { title, body }, ou null quando o treino do dia já foi marcado como feito.
 export function eveningNoticeFor(state, today) {
   const entry = walk(state, today, today).find((e) => e.date === today);
   if (!entry || entry.done) return null;
-  if (entry.box) return "Foi ao box hoje? Marque no app o que vocês treinaram.";
+  if (entry.box) return { title: "Foi ao box hoje?", body: "Marque no app o que vocês treinaram." };
   const meta = META[entry.item.id];
   if (!meta) return null;
-  return `O treino de hoje ainda não foi marcado como feito. ${meta.name}.`;
+  return { title: `Hoje ainda tem ${meta.name.toLowerCase()}`, body: phrase() };
 }

@@ -32,12 +32,14 @@ let keys: VapidKeys;
 let today = "";
 let dry = false;
 
-async function deliver(sub: Sub, text: string, mark: "last_sent_at" | "last_evening_at") {
-  if (dry) return { text, dry: true };
+type Msg = { title: string; body: string };
+
+async function deliver(sub: Sub, msg: Msg, mark: "last_sent_at" | "last_evening_at") {
+  if (dry) return { ...msg, dry: true };
   try {
     const res = await sendPush(sub, {
-      title: "the rise of the warrior",
-      body: text,
+      title: msg.title,
+      body: msg.body,
       url: `${APP_URL}?dia=${DAY_KEYS[weekdayOf(today)]}`,
     }, keys, APP_URL);
     const errText = res.ok ? undefined : (await res.text()).slice(0, 200);
@@ -48,7 +50,7 @@ async function deliver(sub: Sub, text: string, mark: "last_sent_at" | "last_even
     } else if (res.ok) {
       await db.from("treino_push_subscriptions").update({ [mark]: new Date().toISOString() }).eq("endpoint", sub.endpoint);
     }
-    return { text, status: res.status, body: errText, removed: invalid || undefined };
+    return { ...msg, status: res.status, error: errText, removed: invalid || undefined };
   } catch (e) {
     return { error: String(e) };
   }
@@ -92,17 +94,17 @@ Deno.serve(async (req) => {
 
     // aviso no horário escolhido
     if (only !== "evening" && (force || (inWindow(chosen) && !sentOn(sub.last_sent_at)))) {
-      const text = hasState ? noticeFor(st, today) : "Hora do treino. Abra o app para ver o de hoje.";
-      if (!text) results.push({ kind: "morning", skipped: "box" });
-      else results.push({ kind: "morning", ...(await deliver(sub, text, "last_sent_at")) });
+      const msg = hasState ? noticeFor(st, today) : { title: "Hora do treino", body: "Abra o app para ver o treino de hoje." };
+      if (!msg) results.push({ kind: "morning", skipped: "box" });
+      else results.push({ kind: "morning", ...(await deliver(sub, msg, "last_sent_at")) });
     }
 
     // aviso das 18h: só para quem escolheu um horário antes das 18h e ainda não marcou o treino
     if (only !== "morning" && hasState && chosen < EVENING
       && (force || (inWindow(EVENING) && !sentOn(sub.last_evening_at)))) {
-      const text = eveningNoticeFor(st, today);
-      if (!text) results.push({ kind: "evening", skipped: "done" });
-      else results.push({ kind: "evening", ...(await deliver(sub, text, "last_evening_at")) });
+      const msg = eveningNoticeFor(st, today);
+      if (!msg) results.push({ kind: "evening", skipped: "done" });
+      else results.push({ kind: "evening", ...(await deliver(sub, msg, "last_evening_at")) });
     }
   }
   return Response.json({ today, results });

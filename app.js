@@ -1,4 +1,4 @@
-import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=22";
+import { walk, itemAt, noticeFor, eveningNoticeFor, addDays, weekdayOf, DAY_NAMES, DAY_KEYS } from "./plan.js?v=23";
 
 const SUBSCRIBE_URL = "https://wjnmqiuozgxlkrccfumq.supabase.co/functions/v1/treino-subscribe";
 
@@ -521,7 +521,7 @@ function detailItem(d) {
 
 // Linha pequena embaixo do nome do treino.
 function metaFor(entry, content, done) {
-  const where = entry.box ? "No box, com o personal" : "Em casa";
+  const where = entry.box ? "No box, com o personal" : content.kind === "cardio" ? "Na rua" : "Em casa";
   const time = content.minutes ? `, ${content.minutes}` : "";
   if (entry.box && entry.when === "past" && !entry.done) return "Sem registro. Se você foi, marque abaixo o que treinou.";
   if (entry.when === "past") {
@@ -734,7 +734,7 @@ function shareIcon() {
 let pdfMod = null;
 
 async function pdfModule() {
-  if (!pdfMod) pdfMod = await import("./share.js?v=22");
+  if (!pdfMod) pdfMod = await import("./share.js?v=23");
   await pdfMod.load();
   return pdfMod;
 }
@@ -787,7 +787,7 @@ function pdfData(entry, content) {
   return {
     dayLabel: `${dayName(entry.date)}, ${shortDate(entry.date)}`,
     name: content.name,
-    meta: `Em casa, ${content.minutes}`,
+    meta: `${content.kind === "cardio" ? "Na rua" : "Em casa"}, ${content.minutes}`,
     steps: content.steps.map((s) => ({
       title: s.title,
       time: s.time,
@@ -1100,8 +1100,8 @@ function renderDemoBar() {
 function simulateNotice(kind) {
   const box = $("demo-notice");
   box.replaceChildren();
-  const text = kind === "evening" ? eveningNoticeFor(state(), today()) : noticeFor(state(), today());
-  if (!text) {
+  const msg = kind === "evening" ? eveningNoticeFor(state(), today()) : noticeFor(state(), today());
+  if (!msg) {
     box.append(el("p", { class: "flash", text: kind === "evening"
       ? "Hoje às 18h não chega notificação, porque o treino do dia já está marcado como feito."
       : "Hoje às 7h não chega notificação, porque é dia de treino no box." }));
@@ -1117,9 +1117,9 @@ function simulateNotice(kind) {
   }, [
     el("img", { src: "icons/icon-192.png", alt: "", width: "38", height: "38" }),
     el("span", {}, [
-      el("strong", { text: "the rise of the warrior" }),
-      el("span", { text }),
-      el("small", { text: "Toque para abrir o treino" }),
+      el("strong", { text: msg.title }),
+      el("small", { text: "from the rise of the warrior" }),
+      el("span", { text: msg.body }),
     ]),
   ]));
 }
